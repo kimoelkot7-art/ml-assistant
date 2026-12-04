@@ -18,6 +18,7 @@ ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:
  aiTitle:'مساعد الذكاء الاصطناعي (اختياري)',aiIntro:'ضع مفتاح API الخاص بك. يُحفظ في هذا المتصفح فقط ويُرسل مباشرة لمزوّد الخدمة. التطبيق لا يتضمن أي مفتاح، وأي استهلاك يُحسب على حسابك أنت.',
  provider:'المزوّد',apiKey:'مفتاح API',model:'النموذج',clearKey:'مسح المفتاح',aiText:'النص (نقطة خبرة أو نبذة)',improve:'حسّن النص',writeSum:'اكتب نبذة من بياناتي',useSum:'استخدمها كنبذة',copy:'نسخ',
  aiPrivacy:'عند الضغط، النص المكتوب (أو بيانات سيرتك عند "اكتب نبذة") يُرسل لمزوّد الخدمة الذي اخترته.',
+ modelHint:'اسم النموذج ده مش متاح دلوقتي. غيّر خانة «النموذج» لاسم النموذج الحالي عند المزوّد (الافتراضي الجديد اتحط تلقائياً) وجرب تاني.',
  noKey:'اكتب المفتاح أولاً.',working:'جارٍ العمل...',
  corsErr:'فشل الطلب. غالباً المتصفح حجب الاتصال (CORS) أو لا يوجد إنترنت أو المفتاح غير صحيح.',
  apiErr:'رد المزوّد برسالة خطأ: ',
@@ -38,6 +39,7 @@ en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design'
  aiTitle:'AI helper (optional)',aiIntro:'Paste your own API key. It stays in this browser and is sent directly to the provider you pick. The app ships no key, and any usage is billed to your own account.',
  provider:'Provider',apiKey:'API key',model:'Model',clearKey:'Remove key',aiText:'Text (a bullet or a summary)',improve:'Improve text',writeSum:'Write a summary from my CV',useSum:'Use as summary',copy:'Copy',
  aiPrivacy:'When you click, the text (or your CV data for "write a summary") is sent to the provider you chose.',
+ modelHint:'This model name is not available any more. Change the Model field to the provider\'s current model name (the new default is set automatically) and try again.',
  noKey:'Enter a key first.',working:'Working...',
  corsErr:'Request failed. Most likely the browser blocked the call (CORS), you are offline, or the key is wrong.',
  apiErr:'The provider returned an error: ',
@@ -172,7 +174,9 @@ function buildAi(){
  h+='<div class="seg" style="margin-top:8px"><button class="btn primary" id="aiImp">'+t.improve+'</button><button class="btn" id="aiSum">'+t.writeSum+'</button></div><div id="aiRes">'+aiMsg+'</div>';
  $('paneAi').innerHTML=h;
 }
-function defModel(p){return p==='gemini'?'gemini-2.0-flash':'claude-haiku-4-5'}
+function defModel(p){return p==='gemini'?'gemini-3.8-flash':'claude-haiku-5-5'}
+var STALE=['gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5'];
+(function(){try{var c=JSON.parse(localStorage.getItem(AIKEY)||'null');if(c&&c.model&&STALE.indexOf(c.model)>-1){c.model=defModel(c.provider||'gemini');localStorage.setItem(AIKEY,JSON.stringify(c))}}catch(e){}})();
 function saveAiCfg(){var c={provider:$('aiProv').value,model:$('aiModel').value.trim(),key:$('aiKey').value.trim()};localStorage.setItem(AIKEY,JSON.stringify(c));return c}
 function setRes(html){aiMsg=html;var r=$('aiRes');if(r)r.innerHTML=html}
 function callAi(prompt){
@@ -188,7 +192,7 @@ function callAi(prompt){
    body:JSON.stringify({model:c.model||defModel('claude'),max_tokens:600,messages:[{role:'user',content:prompt}]})};
  }
  fetch(url,opt).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})}).then(function(x){
-  if(!x.ok){var m=(x.j&&x.j.error&&(x.j.error.message||x.j.error.type))||'unknown';setRes('<div class="err">'+t.apiErr+esc(m)+'</div>');return}
+  if(!x.ok){var m=(x.j&&x.j.error&&(x.j.error.message||x.j.error.type))||'unknown';var hint=(/model/i.test(m)&&/(no longer|not found|not available|not supported|deprecat|retired|does not exist)/i.test(m))?'<br><b>'+t.modelHint+'</b>':'';setRes('<div class="err">'+t.apiErr+esc(m)+hint+'</div>');return}
   var out=c.provider==='gemini'?((x.j.candidates||[{}])[0].content||{parts:[]}).parts.map(function(p){return p.text||''}).join(''):(x.j.content||[]).map(function(p){return p.text||''}).join('');
   aiOut=out.trim();
   setRes('<div class="ok" dir="auto">'+esc(aiOut)+'</div><div class="seg"><button class="btn" id="aiUse">'+t.useSum+'</button><button class="btn" id="aiCopy">'+t.copy+'</button></div>');
