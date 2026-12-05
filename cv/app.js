@@ -195,10 +195,10 @@ function setRes(html){aiMsg=html;var r=$('aiRes');if(r)r.innerHTML=html}
 /* ---------- shared AI transport (helper tab + chat tab) ---------- */
 var AI_TIMEOUT=45000;
 function cleanKey(k){return String(k==null?'':k).replace(/[^\x21-\x7E]/g,'')}
-function aiPost(url,opt,key,cb){
+function aiPost(url,opt,key,cb,ms){
  if(cleanKey(key)!==String(key==null?'':key)){cb({keyErr:'chars'});return}
  var ctl=null,tm=null;
- try{if(window.AbortController){ctl=new AbortController();opt.signal=ctl.signal;tm=setTimeout(function(){try{ctl.abort()}catch(e){}},AI_TIMEOUT)}}catch(e){}
+ try{if(window.AbortController){ctl=new AbortController();opt.signal=ctl.signal;tm=setTimeout(function(){try{ctl.abort()}catch(e){}},ms||AI_TIMEOUT)}}catch(e){}
  fetch(url,opt).then(function(r){
   return r.text().then(function(txt){var j=null;try{j=JSON.parse(txt)}catch(e){j=null}return {ok:r.ok,status:r.status,json:j}});
  }).then(function(res){
@@ -301,7 +301,32 @@ ar:{tab:'مساعد المحادثة',
  found:'لقيت ده في سيرتك:',fill:'املأ الفورم بيها',cancel:'إلغاء',
  filled:'تم الملء كمسودة قابلة للتعديل. راجعها من تاب «البيانات».',
  restartOk:'يلا من الأول. هسألك من جديد، وأي حاجة كتبتها هتتغير.',
- nothing:'مفيش حاجة أقراها. اكتب إجابة الأول.'},
+ nothing:'مفيش حاجة أقراها. اكتب إجابة الأول.',
+ busyRetry:'السيرفر مشغول، بحاول تاني...',busySwitch:'لسه مشغول، بجرب موديل تاني...',
+ switched:'الموديل الأساسي كان مشغول، فاستخدمت موديل تاني (%m) للرد ده بس.',retry:'جرب تاني',
+ smartIntro:'أهلاً! احكيلي عن نفسك زي ما تحب: اسمك وشغلك ودراستك، ومش لازم بترتيب. أنا هفهم، أصلّح أي غلط في الكتابة والتواريخ، وأحسّن الصياغة، وأعرضها عليك. مفيش حاجة بتتسجل في السيرة غير لما توافق.',
+ thinking:'بفكر...',
+ badReply:'الرد اللي رجع مش مفهوم، ومفيش حاجة اتغيرت في سيرتك. جرّب تبعت تاني أو كمّل بالأسئلة الجاهزة.',
+ defReply:'ده اللي فهمته. راجعه تحت.',
+ checkCards:'فيه ملاحظات على التواريخ أو الأرقام. شوفها تحت قبل ما توافق.',
+ toGuided:'كمّل بالأسئلة الجاهزة',toSmart:'ارجع للمحادثة الذكية',
+ guidedOn:'تمام، هكمل بالأسئلة الجاهزة. اللي اتسجل قبل كده زي ما هو.',
+ smartOn:'رجعنا للمحادثة. احكيلي أي حاجة.',
+ smartHint:'Enter بيبعت. Shift+Enter سطر جديد. الرسايل وبيانات سيرتك بتتبعت لمزوّد الخدمة اللي اخترته عشان يفهم ويصحح.',
+ youWrote:'كتبت',suggest:'المقترح',accept:'اقبل المقترح',asTyped:'استخدم زي ما كتبت',skipP:'تجاهل',acceptAll:'اقبل الكل',
+ newItem:'عنصر جديد',editItem:'تعديل العنصر',
+ warnNum:'أرقام مش مكتوبة في كلامك، راجعها:',
+ orderErr:'التاريخ كان مقلوب (النهاية قبل البداية). قلبته في المقترح، اتأكد إنه صح.',
+ futureErr:'تاريخ في المستقبل. اكتب التاريخ الصح أو استخدم زي ما كتبت لو ده صح.',
+ oldErr:'سنة البداية قبل 1950. راجعها.',
+ eduFuture:'سنة التخرج لسه جاية. هتتكتب كتاريخ متوقع.',
+ overlap:'الفترة دي متداخلة مع خبرة تانية. تمام لو ده حقيقي.',
+ birthWarn:'الفترة دي بتبدأ قبل ما تتم 14 سنة بحسب سنة ميلادك اللي قلتها.',
+ dateUnclear:'مش قادر أفهم التاريخ ده. اكتبه بسنة البداية والنهاية.',
+ badEmail:'الإيميل شكله مش مظبوط.',
+ noChange:'(من غير تغيير)',
+ savedP:'اتسجل في الفورم.',sortedP:'رتبتها من الأحدث للأقدم.',skippedP:'تمام، سيبتها.',
+ blockedP:'التاريخ محتاج تأكيد الأول. صححه في رسالة أو اختر «استخدم زي ما كتبت».'},
 en:{tab:'Chat assistant',
  intro:'Hi I will ask a few short questions, one at a time, and fill the CV with you. Type "skip" on any optional question, and you can edit everything afterwards in the Content tab.',
  noKey:'Note: no key is saved. The questions and form filling work anyway, but improving the summary and reading an old CV need a key from the AI helper tab.',
@@ -345,11 +370,37 @@ en:{tab:'Chat assistant',
  found:'Found this in your CV:',fill:'Fill the form with it',cancel:'Cancel',
  filled:'Filled as an editable draft. Review it in the Content tab.',
  restartOk:'Starting over. I will ask again, and anything you typed will change.',
- nothing:'Nothing to read. Type an answer first.'}
+ nothing:'Nothing to read. Type an answer first.',
+ busyRetry:'The server is busy, trying again...',busySwitch:'Still busy, trying another model...',
+ switched:'The main model was busy, so I used another one (%m) for this reply only.',retry:'Try again',
+ smartIntro:'Hi! Tell me about yourself however you like: your name, work and studies, in any order. I will understand it, fix spelling and date mistakes, polish the wording and show it to you. Nothing goes into the CV until you accept it.',
+ thinking:'Thinking...',
+ badReply:'The reply could not be read, and nothing in your CV changed. Try again or continue with the guided questions.',
+ defReply:'Here is what I understood. Review it below.',
+ checkCards:'There are notes about dates or numbers. Check them below before you accept.',
+ toGuided:'Continue with the guided questions',toSmart:'Back to smart chat',
+ guidedOn:'OK, continuing with the guided questions. What you saved so far stays as it is.',
+ smartOn:'Back to chatting. Tell me anything.',
+ smartHint:'Enter sends. Shift+Enter adds a new line. Your messages and CV data are sent to the provider you picked so it can understand and correct them.',
+ youWrote:'You wrote',suggest:'Suggested',accept:'Accept suggestion',asTyped:'Use as I typed',skipP:'Ignore',acceptAll:'Accept all',
+ newItem:'New entry',editItem:'Edit entry',
+ warnNum:'Numbers that are not in your messages, please check:',
+ orderErr:'The dates were reversed (end before start). I swapped them in the suggestion, please check.',
+ futureErr:'A date in the future. Type the right date, or use as typed if it is correct.',
+ oldErr:'The start year is before 1950. Please check it.',
+ eduFuture:'The graduation year has not come yet. It will be saved as an expected date.',
+ overlap:'This period overlaps another job. Fine if that is real.',
+ birthWarn:'This period starts before you turned 14 based on the birth year you gave.',
+ dateUnclear:'I could not read this date. Write it with a start and end year.',
+ badEmail:'The email looks wrong.',
+ noChange:'(unchanged)',
+ savedP:'Saved to the form.',sortedP:'Sorted newest first.',skippedP:'OK, left it out.',
+ blockedP:'The date needs confirming first. Fix it in a message or choose "Use as I typed".'}
 };
 var chat={msgs:[],step:'idle',cur:{},pending:null,sum:null,keyIssue:false};
 var chatBusy=false;
 try{var _ch=JSON.parse(localStorage.getItem(CKEY)||'null');if(_ch&&_ch.msgs)chat=_ch}catch(e){}
+chat.msgs=(chat.msgs||[]).filter(function(m){return !m.tmp});if(!Array.isArray(chat.props))chat.props=[];
 function ct(){return CH[S.uiLang]}
 function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e){}}
 function chatSay(w,text){chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
@@ -363,42 +414,90 @@ function chatPaint(){
   var h='';
   if(chat.pending)h+='<button class="btn primary" data-c="fill">'+t.fill+'</button><button class="btn" data-c="cancelfill">'+t.cancel+'</button>';
   if(chat.keyIssue)h+='<button class="btn small" data-c="goai">'+t.openAi+'</button>';
+  if(chat.lastFail&&chat.mode==='smart'&&chat.retryText)h+='<button class="btn primary small" data-c="retry">'+t.retry+'</button>';
+  if(chat.lastFail&&chat.mode==='smart')h+='<button class="btn small" data-c="toguided">'+t.toGuided+'</button>';
+  h+=propCards();
   if(chat.sum)h+='<div class="ok" dir="auto">'+esc(chat.sum)+'</div><button class="btn primary" data-c="usesum">'+t.useSum+'</button><button class="btn" data-c="closesum">'+t.cancel+'</button>';
   if((chat.step==='done'||chat.canImprove)&&!chat.sum)h+='<button class="btn" data-c="sum">'+t.improveSum+'</button><button class="btn" data-c="exp">'+t.improveExp+'</button>';
   bx.innerHTML=h;
  }
  var hn=$('chatHint');
- if(hn)hn.textContent=(chat.step==='exp_details'||chat.step==='proj_details')?t.enterHint:'';
+ if(hn)hn.textContent=chat.mode==='smart'?t.smartHint:((chat.step==='exp_details'||chat.step==='proj_details')?t.enterHint:'');
 }
 function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}if(!c||!c.key)return null;var k=cleanKey(c.key);if(k!==c.key){c.key=k;try{localStorage.setItem(AIKEY,JSON.stringify(c))}catch(e){}}return c.key?c:null}
-function chatAi(prompt,part,cb){
+function chatStatus(text){var m=chat.msgs.filter(function(x){return x.tmp});if(m.length){m[m.length-1].t=text;chatPaint()}}
+function pickFallback(prov,key,cur,cb){
+ var fin=false;function end(v){if(fin)return;fin=true;cb(v)}
+ var stat=prov==='gemini'?['gemini-flash-latest','gemini-flash-lite-latest']:['claude-haiku-4-5','claude-sonnet-4-5'];
+ function stc(){var l=stat.filter(function(x){return x!==cur});end(l[0]||null)}
+ try{
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}stc()},8000);
+  var url,h;
+  if(prov==='gemini'){url='https://generativelanguage.googleapis.com/v1beta/models?pageSize=200';h={'x-goog-api-key':key}}
+  else{url='https://api.anthropic.com/v1/models?limit=100';h={'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}}
+  fetch(url,{headers:h,signal:ctl?ctl.signal:undefined}).then(function(r){return r.ok?r.json():null}).then(function(j){
+   clearTimeout(tm);var ids=[];
+   if(j&&prov==='gemini'&&Array.isArray(j.models))ids=j.models.filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>-1}).map(function(m){return String(m.name||'').replace(/^models\//,'')}).filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|vision|exp|thinking|robotics|computer|native)/.test(n)});
+   if(j&&prov!=='gemini'&&Array.isArray(j.data))ids=j.data.map(function(m){return String(m.id||'')}).filter(function(n){return /^claude-/.test(n)&&/(haiku|sonnet)/.test(n)});
+   ids=ids.filter(function(n){return n!==cur}).sort().reverse();
+   if(ids.length)end(ids[0]);else stc();
+  }).catch(function(){clearTimeout(tm);stc()});
+ }catch(e){stc()}
+}
+function chatAi(prompt,part,cb,o){
+ o=o||{};
  var c=chatKey(),t=ct();
  if(!c){cb(null,ct().noKey);return}
- var prov=c.provider||'gemini',model=c.model||defModel(prov),url,opt;
+ var prov=c.provider||'gemini',model=c.model||defModel(prov);
  if(prov==='gemini'&&!/^gemini-/.test(model))model=defModel('gemini');
  if(prov!=='gemini'&&!/^claude-/.test(model))model=defModel('claude');
- if(prov==='gemini'){
-  url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-  var parts=[];if(part)parts.push({inline_data:{mime_type:part.mime,data:part.b64}});parts.push({text:prompt});
-  opt={method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify({contents:[{parts:parts}]})};
- }else{
-  url='https://api.anthropic.com/v1/messages';
-  var content=[];
-  if(part){
-   if(part.mime==='application/pdf')content.push({type:'document',source:{type:'base64',media_type:part.mime,data:part.b64}});
-   else content.push({type:'image',source:{type:'base64',media_type:part.mime,data:part.b64}});
+ function build(m){
+  var url,opt;
+  if(prov==='gemini'){
+   url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent';
+   var parts=[];if(part)parts.push({inline_data:{mime_type:part.mime,data:part.b64}});parts.push({text:prompt});
+   opt={method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(o.json?{contents:[{parts:parts}],generationConfig:{responseMimeType:'application/json'}}:{contents:[{parts:parts}]})};
+  }else{
+   url='https://api.anthropic.com/v1/messages';
+   var content=[];
+   if(part){
+    if(part.mime==='application/pdf')content.push({type:'document',source:{type:'base64',media_type:part.mime,data:part.b64}});
+    else content.push({type:'image',source:{type:'base64',media_type:part.mime,data:part.b64}});
+   }
+   content.push({type:'text',text:prompt});
+   opt={method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:m,max_tokens:o.max||2000,messages:[{role:'user',content:content}]})};
   }
-  content.push({type:'text',text:prompt});
-  opt={method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:model,max_tokens:2000,messages:[{role:'user',content:content}]})};
+  return {url:url,opt:opt};
  }
+ var ms=o.json?20000:30000;
+ function once(m,cb2){var r=build(m);aiPost(r.url,r.opt,c.key,cb2,ms)}
+ function transient(e){if(!e)return false;if(e.keyErr)return false;if(e.netErr)return true;var st=(e.res&&e.res.status)||0;return st===429||st>=500||!!e.empty}
  chat.keyIssue=false;
- aiPost(url,opt,c.key,function(err,out){
+ function done(err,out,note){
   if(err){
    if(err.keyErr||(err.res&&(err.res.status===400||err.res.status===401||err.res.status===403))){chat.keyIssue=true;chatSave()}
    cb(null,aiReason(err));return
   }
   if(chat.keyIssue){chat.keyIssue=false;chatSave()}
+  if(note)chatSay('bot',note);
   cb(String(out||'').trim(),null);
+ }
+ once(model,function(e1,o1){
+  if(!e1||!transient(e1)){done(e1,o1);return}
+  chatStatus(t.busyRetry);
+  setTimeout(function(){
+   once(model,function(e2,o2){
+    if(!e2||!transient(e2)){done(e2,o2);return}
+    chatStatus(t.busySwitch);
+    pickFallback(prov,c.key,model,function(fm){
+     if(!fm){done(e2);return}
+     once(fm,function(e3,o3){
+      if(!e3)done(null,o3,t.switched.replace('%m',fm));
+      else done(e3);
+     });
+    });
+   });
+  },1500);
  });
 }
 var CV_PROMPT='Read this CV file and return ONLY a JSON object, no markdown and no code fences, with exactly this shape:\n'+
@@ -506,16 +605,19 @@ function chatRestart(){
  if(hasCvData()&&!confirm(ct().restartConfirm))return;
  chatBusy=false;
  clearCvData();syncForm();
- chat.msgs=[];chat.step='name';chat.cur={};chat.pending=null;chat.sum=null;chatSave();
- chatSay('bot',ct().intro);chatSay('bot',ct().qName);
+ chat.msgs=[];chat.cur={};chat.pending=null;chat.sum=null;chatBegin();
 }
 function dataSig(o){return JSON.stringify([o.p,o.summary,o.experience,o.education,o.skills,o.languages,o.projects])}
 function formIsExample(){var s=dataSig(S);return s===dataSig(example('ar'))||s===dataSig(example('en'))}
+function chatBegin(){
+ chat.step='name';chat.props=[];chat.lastFail=false;chat.birth=null;
+ if(chatKey()){chat.mode='smart';chatSave();chatSay('bot',ct().smartIntro)}
+ else{chat.mode='guided';chatSave();chatSay('bot',ct().intro);chatSay('bot',ct().qName)}
+}
 function chatStart(){
  if(!chat.msgs.length){
   if(formIsExample()){clearCvData();syncForm()}
-  chatSay('bot',ct().intro);
-  chat.step='name';chatSave();chatSay('bot',ct().qName);
+  chatBegin();
  }
 }
 function isSkip(x){return /^(تخطي|تخطى|تخط|skip|-|—)$/i.test(x)}
@@ -543,6 +645,7 @@ function parseLangs(x){
 }
 function chatAnswer(raw){
  var text=String(raw||'').trim();if(!text){return}
+ if(chat.mode==='smart'){if(chatBusy)return;smartSend(text);return}
  var t=ct(),skip=isSkip(text),no=isNo(text),st=chat.step,changed=false;
  chatSay('me',text);
  if(st==='name'){if(!skip)S.p.name=text;chat.step='title'}
@@ -581,24 +684,256 @@ function chatAnswer(raw){
  if(chat.step==='done'){chat.canImprove=true;chatSay('bot',t.done)}
  else chatSay('bot',chatQ(chat.step));
 }
+/* ---------- smart (conversational) mode ---------- */
+var SEC_KEYS={experience:['role','company','period','details'],education:['degree','school','period','details'],language:['name','level'],project:['name','link','details']};
+var SCAL=['name','title','email','phone','location','link','summary','skills'];
+var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function secOf(k){return {experience:'experience',education:'education',language:'languages',project:'projects'}[k]}
+function toLatin(s){return String(s==null?'':s).replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0})}
+var PRESENT_RE=/(present|now|current|ongoing|till date|to date|الآن|الان|حاليا|حاليًا|الحالي|دلوقتي)/i;
+function curYear(){return new Date().getFullYear()}
+function parsePeriod(p){
+ var t=toLatin(p),ys=(t.match(/(?:^|[^0-9])((?:19|20)[0-9]{2})(?![0-9])/g)||[]).map(function(x){return +x.replace(/[^0-9]/g,'')});
+ var pres=PRESENT_RE.test(t);
+ if(!ys.length)return null;
+ if(pres&&ys.length===1)return {s:ys[0],e:9999,pres:true,raw:ys};
+ if(ys.length===1)return {s:ys[0],e:ys[0],pres:false,raw:ys};
+ return {s:ys[0],e:ys[1],pres:pres,raw:ys};
+}
+function checkDates(k,period,others,depth){
+ var r={errs:[],warns:[],fix:null},t=ct(),cy=curYear(),pp=period?parsePeriod(period):null;
+ if(!period)return r;
+ if(!pp){r.warns.push(t.dateUnclear);return r}
+ if(!pp.pres&&pp.e<pp.s&&!depth){
+  var fixed=pp.raw[1]+' - '+pp.raw[0],r2=checkDates(k,fixed,others,1);
+  r2.fix=fixed;r2.warns.unshift(t.orderErr);return r2;
+ }
+ if(pp.s<1950)r.errs.push(t.oldErr);
+ if(pp.s>cy)r.errs.push(t.futureErr);
+ else if(!pp.pres&&pp.e>cy){if(k==='experience')r.errs.push(t.futureErr);else r.warns.push(t.eduFuture)}
+ if(chat.birth&&pp.s<chat.birth+14)r.warns.push(t.birthWarn);
+ if(k==='experience'){
+  (others||[]).forEach(function(o){var q=o?parsePeriod(o):null;if(!q)return;
+   var lo=Math.max(pp.s,q.s),hi=Math.min(Math.min(pp.e,cy),Math.min(q.e,cy));
+   if(hi-lo>1&&r.warns.indexOf(t.overlap)<0)r.warns.push(t.overlap)});
+ }
+ return r;
+}
+function sortRecent(a){
+ var ps=a.map(function(e){return e.period?parsePeriod(e.period):null});
+ if(!a.length||ps.some(function(x){return !x}))return a;
+ return a.map(function(e,i){return {e:e,p:ps[i],i:i}}).sort(function(x,y){return (y.p.e-x.p.e)||(y.p.s-x.p.s)||(x.i-y.i)}).map(function(x){return x.e});
+}
+function mergeSkills(a,b){
+ var seen={},out=[];
+ (String(a||'')+','+String(b||'')).split(/[,،\n]/).forEach(function(x){x=x.trim();var k=x.toLowerCase();if(x&&!seen[k]){seen[k]=1;out.push(x)}});
+ return out.join(', ');
+}
+function snapshot(){
+ function ix(a){return a.map(function(e,i){var o={i:i};for(var k in e)o[k]=e[k];return o})}
+ return {name:S.p.name,title:S.p.title,email:S.p.email,phone:S.p.phone,location:S.p.location,link:S.p.link,summary:S.summary,skills:S.skills,
+  experience:ix(S.experience),education:ix(S.education),languages:ix(S.languages),projects:ix(S.projects)};
+}
+var SMART_SYS='You are a friendly CV-writing assistant chatting with the owner of the CV, like a helpful chatbot. Reply in the language the user writes (Egyptian Arabic if they write Arabic). Understand free-form answers. The user may jump between topics, give several facts at once, or correct earlier answers.\n'+
+'Return ONLY one JSON object, no markdown: {"reply":"short conversational reply: what you understood and what you propose","updates":[...],"question":"one short follow-up or empty","birth_year":null}\n'+
+'Each update: {"k":"name|title|email|phone|location|link|summary|skills|experience|education|language|project","i":null,"orig":...,"val":...,"why":"short reason"}\n'+
+'- For name,title,email,phone,location,link,summary,skills: orig and val are strings. For skills give only the skills the user mentioned, comma separated.\n'+
+'- experience: orig and val are objects with role, company, period, details (one bullet per line). education: degree, school, period, details. language: name, level. project: name, link, details.\n'+
+'- i is the index of an existing entry from the CV snapshot to change, or null to add a new entry.\n'+
+'- orig is EXACTLY what the user typed for that piece (uncorrected). val is the corrected version: fix Arabic and English spelling, transposed or garbled letters, typos and spacing, then polish the wording for a CV (short bullets that start with an action verb). Keep the same facts.\n'+
+'- NEVER invent facts, employers, job titles, dates, numbers, skills or achievements the user did not state. If something is missing or too vague, leave it out and ask for it in "question" (for example a vague job needs company, dates and what they did).\n'+
+'- Put every fact in the right section: studying goes to education, jobs to experience, side work to project.\n'+
+'- Dates: write periods as "YYYY - YYYY" or "YYYY - Present" (in Arabic CVs "YYYY - الآن"). Fix a date only when the typo is obvious (a letter typed in place of a digit, Arabic digits). Never change a real year silently. Check chronology against today: end before start, future years, overlapping jobs, studies that end before they start, work before the age of 16 if a birth year is known. If a date is ambiguous or impossible, keep what the user typed and ask in "question". If the user states a birth year, put it in birth_year.\n'+
+'- If the message is a question or small talk, return no updates and answer in "reply".\n'+
+'- Write the CV text itself in the CV language given below.';
+function smartSend(text,redo){
+ var t=ct(),base=chat.msgs.filter(function(m){return !m.tmp});
+ if(redo){var li=-1;base.forEach(function(m,n){if(m.w==='me')li=n});if(li>-1)base=base.slice(0,li)}
+ var hist=base.slice(-10).map(function(m){return (m.w==='me'?'User: ':'Assistant: ')+m.t}).join('\n');
+ var pend=(chat.props||[]).map(function(p){return {k:p.k,i:p.i,val:p.val}});
+ if(!redo)chatSay('me',text);
+ chatBusy=true;chat.lastFail=false;chat.retryText=text;
+ chat.msgs.push({w:'bot',t:t.thinking,tmp:1});chatSave();chatPaint();
+ var d0=new Date(),today=d0.getFullYear()+'-'+('0'+(d0.getMonth()+1)).slice(-2)+'-'+('0'+d0.getDate()).slice(-2);
+ var prompt=SMART_SYS+'\n\nToday: '+today+'\nCV language: '+langName()+'\nCurrent CV (JSON): '+JSON.stringify(snapshot())+'\nSuggestions waiting for the user to accept (not in the CV yet): '+JSON.stringify(pend)+'\nConversation so far:\n'+hist+'\n\nUser: '+text;
+ chatAi(prompt,null,function(out,err){
+  chatBusy=false;chat.msgs=chat.msgs.filter(function(m){return !m.tmp});
+  if(err){chat.lastFail=true;chatSay('bot',err);return}
+  chat.retryText='';
+  var d=sanitizeSmart(parseJsonBlock(out));
+  if(!d){chat.lastFail=true;chat.retryText=text;chatSay('bot',t.badReply);return}
+  if(d.birth)chat.birth=d.birth;
+  var ps=d.updates.map(makeProp);
+  ps.forEach(addProp);
+  var msg=d.reply||(ps.length?t.defReply:'');
+  if(d.question&&msg.indexOf(d.question)<0)msg+=(msg?'\n\n':'')+d.question;
+  if(ps.some(function(p){return p.errs.length||p.warns.length}))msg+='\n\n'+t.checkCards;
+  chatSave();chatSay('bot',msg||t.defReply);
+ },{json:true,max:3000});
+}
+function sanitizeSmart(d){
+ if(!d||typeof d!=='object'||Array.isArray(d))return null;
+ if(d.reply!=null&&typeof d.reply!=='string')return null;
+ var reply=str(d.reply),q=str(d.question),ups=Array.isArray(d.updates)?d.updates:[],out=[];
+ ups.forEach(function(u){
+  if(!u||typeof u!=='object')return;
+  var k=str(u.k);
+  if(SCAL.indexOf(k)>-1){
+   var v=str(u.val);if(!v||v.length>3000)return;
+   out.push({k:k,i:null,val:v,orig:str(u.orig).slice(0,3000),why:str(u.why).slice(0,300)});return;
+  }
+  var F=SEC_KEYS[k];if(!F)return;
+  var vo=(u.val&&typeof u.val==='object'&&!Array.isArray(u.val))?u.val:null,oo=(u.orig&&typeof u.orig==='object'&&!Array.isArray(u.orig))?u.orig:{};
+  if(!vo)return;
+  var val={},orig={},any=false;
+  F.forEach(function(f){val[f]=str(vo[f]).slice(0,1500);orig[f]=str(oo[f]).slice(0,1500);if(val[f])any=true});
+  if(!any)return;
+  var arr_=S[secOf(k)],i=(typeof u.i==='number'&&u.i%1===0&&u.i>=0&&u.i<arr_.length)?u.i:null;
+  if(i===null){
+   if(k==='experience'&&!(val.role||val.company))return;
+   if(k==='education'&&!(val.degree||val.school))return;
+   if((k==='language'||k==='project')&&!val.name)return;
+  }
+  out.push({k:k,i:i,val:val,orig:orig,why:str(u.why).slice(0,300)});
+ });
+ if(!reply&&!q&&!out.length)return null;
+ var by=d.birth_year;
+ return {reply:reply,question:q,updates:out.slice(0,12),birth:(typeof by==='number'&&by>1930&&by<curYear())?Math.floor(by):null};
+}
+function userNums(){
+ var all=toLatin(chat.msgs.filter(function(m){return m.w==='me'}).map(function(m){return m.t}).join(' ')+' '+JSON.stringify(snapshot())),o={};
+ (all.match(/[0-9]+/g)||[]).forEach(function(x){o[x]=1});return o;
+}
+function makeProp(u){
+ var t=ct(),p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k:u.k,i:u.i,val:u.val,orig:u.orig,why:u.why,warns:[],errs:[]};
+ if(u.k==='experience'||u.k==='education'){
+  var sec=secOf(u.k),cur=u.i!=null?S[sec][u.i]:null,period=u.val.period||(cur&&cur.period)||'';
+  var others=S[sec].filter(function(_,x){return x!==u.i}).map(function(e){return e.period});
+  var r=checkDates(u.k,period,others);
+  if(r.fix&&u.val.period)p.val.period=r.fix;
+  p.warns=p.warns.concat(r.warns);p.errs=r.errs;
+ }
+ if(u.k==='email'&&!EMAIL_RE.test(u.val))p.warns.push(t.badEmail);
+ var txt=typeof p.val==='string'?p.val:Object.keys(p.val).map(function(f){return p.val[f]}).join(' ');
+ var allowed=userNums(),bad=(toLatin(txt).match(/[0-9]+/g)||[]).filter(function(x){return !allowed[x]});
+ if(bad.length)p.warns.push(t.warnNum+' '+bad.slice(0,4).join(', '));
+ return p;
+}
+function propKey(p){
+ if(typeof p.val==='string')return p.k;
+ var F=SEC_KEYS[p.k];return p.k+'|'+(p.i!=null?'i'+p.i:'n'+(p.val[F[0]]||'')+(p.val[F[1]]||''));
+}
+function addProp(p){chat.props=(chat.props||[]).filter(function(x){return propKey(x)!==propKey(p)});chat.props.push(p)}
+function labelOf(k,f){
+ var t=tr();
+ if(!f)return {name:t.name,title:t.jobTitle,email:t.email,phone:t.phone,location:t.location,link:t.link,summary:t.summary,skills:t.skills,experience:t.experience,education:t.education,language:t.languages,project:t.projects}[k]||k;
+ var m={role:t.role,company:t.company,period:t.period.replace(/\s*\(.*\)/,''),details:t.details.replace(/\s*\(.*\)/,''),degree:t.degree,school:t.school,level:t.langLevel,link:t.projLink};
+ if(f==='name')return k==='language'?t.langName:t.projName;
+ return m[f]||f;
+}
+function showVal(k,v){
+ if(typeof v==='string')return v;
+ return SEC_KEYS[k].filter(function(f){return v[f]}).map(function(f){return labelOf(k,f)+': '+v[f]}).join('\n');
+}
+function hasOrig(p){return typeof p.orig==='string'?!!p.orig:Object.keys(p.orig).some(function(f){return p.orig[f]})}
+function propCards(){
+ var t=ct(),ps=chat.props||[],h='';
+ ps.forEach(function(p){
+  var item=typeof p.val!=='string',same=hasOrig(p)&&showVal(p.k,p.orig)===showVal(p.k,p.val);
+  h+='<div class="pcard" dir="auto"><div class="ph">'+esc(labelOf(p.k))+(item?' ('+(p.i!=null?t.editItem+' '+(p.i+1):t.newItem)+')':'')+'</div>';
+  if(hasOrig(p))h+='<div class="pl">'+t.youWrote+'</div><div class="pv" dir="auto">'+esc(showVal(p.k,p.orig))+'</div>';
+  h+='<div class="pl">'+t.suggest+(same?' '+t.noChange:'')+'</div><div class="pv new" dir="auto">'+esc(showVal(p.k,p.val))+'</div>';
+  if(p.why)h+='<div class="hint">'+esc(p.why)+'</div>';
+  p.errs.forEach(function(x){h+='<div class="err" dir="auto">'+esc(x)+'</div>'});
+  p.warns.forEach(function(x){h+='<div class="pw" dir="auto">'+esc(x)+'</div>'});
+  h+='<div class="pb"><button class="btn primary small" data-c="pacc" data-id="'+p.id+'"'+(p.errs.length?' disabled':'')+'>'+t.accept+'</button>'+
+   '<button class="btn small" data-c="ptype" data-id="'+p.id+'"'+(hasOrig(p)?'':' disabled')+'>'+t.asTyped+'</button>'+
+   '<button class="btn small" data-c="pskip" data-id="'+p.id+'">'+t.skipP+'</button></div></div>';
+ });
+ if(ps.length>1&&!ps.some(function(p){return p.errs.length}))h+='<button class="btn primary" data-c="paccall">'+t.acceptAll+'</button>';
+ return h;
+}
+function applyProp(p,typed){
+ var k=p.k;
+ if(typeof p.val==='string'){
+  var v=typed?p.orig:p.val;if(!v)return false;
+  if(k==='skills')S.skills=mergeSkills(S.skills,v);
+  else if(k==='summary')S.summary=v;
+  else S.p[k]=v;
+  return true;
+ }
+ var sec=secOf(k),F=SEC_KEYS[k],src={},any=false;
+ F.forEach(function(f){var x=typed?(p.orig[f]||(f===F[0]?p.val[f]:'')):p.val[f];src[f]=x||'';if(x)any=true});
+ if(!any)return false;
+ if(p.i!=null&&S[sec][p.i]){F.forEach(function(f){if(src[f])S[sec][p.i][f]=src[f]})}
+ else{var e=blankEntry(sec);F.forEach(function(f){e[f]=src[f]});S[sec].push(e)}
+ return true;
+}
+function resortAfter(){
+ var moved=false;
+ ['experience','education'].forEach(function(sec){
+  var old=S[sec].slice(),nw=sortRecent(old);
+  if(nw.some(function(e,i){return e!==old[i]})){
+   moved=true;S[sec]=nw;
+   (chat.props||[]).forEach(function(q){if(secOf(q.k)===sec&&q.i!=null&&old[q.i])q.i=nw.indexOf(old[q.i])});
+  }
+ });
+ return moved;
+}
+function propAct(a,id){
+ var t=ct(),p=(chat.props||[]).filter(function(x){return x.id===id})[0];if(!p)return;
+ if(a==='pskip'){chat.props=chat.props.filter(function(x){return x!==p});chatSave();chatSay('bot',t.skippedP);return}
+ if(a==='pacc'&&p.errs.length){chatSay('bot',t.blockedP);return}
+ if(!applyProp(p,a==='ptype')){return}
+ chat.props=chat.props.filter(function(x){return x!==p});
+ var m=resortAfter();chat.canImprove=true;chatSave();syncForm();
+ chatSay('bot',t.savedP+(m?' '+t.sortedP:''));
+}
+function propAll(){
+ var t=ct(),n=0;
+ (chat.props||[]).slice().forEach(function(p){if(!p.errs.length&&applyProp(p,false)){chat.props=chat.props.filter(function(x){return x!==p});n++}});
+ var m=resortAfter();chatSave();syncForm();
+ chatSay('bot',t.savedP+(m?' '+t.sortedP:''));
+}
+function firstMissing(){
+ var p=S.p;
+ if(!p.name)return 'name';if(!p.title)return 'title';if(!p.email)return 'email';if(!p.phone)return 'phone';if(!p.location)return 'location';
+ if(!S.summary)return 'summary';if(!S.experience.length)return 'exp_company';if(!S.education.length)return 'edu_degree';
+ if(!S.skills)return 'skills';if(!S.languages.length)return 'langs';return 'proj_name';
+}
+function toGuided(){
+ chat.mode='guided';chat.lastFail=false;chat.cur={};chat.step=firstMissing();chatSave();
+ buildChat();chatSay('bot',ct().guidedOn);chatSay('bot',chatQ(chat.step));
+}
+function toSmart(){
+ if(!chatKey()){chatSay('bot',ct().noKey);return}
+ chat.mode='smart';chat.lastFail=false;chatSave();buildChat();chatSay('bot',ct().smartOn);
+}
+
 function buildChat(){
  var t=ct(),h='';
  if(!chatKey())h+='<div class="note">'+t.noKey+' <button class="btn small" data-c="goai">'+t.openAi+'</button></div>';
- h+='<div class="chat-actions"><label class="btn small" for="cvUp">'+t.fromOld+'</label><input type="file" id="cvUp" accept="application/pdf,image/png,image/jpeg,image/webp" hidden><button class="btn small" data-c="restart">'+t.restart+'</button></div>';
+ h+='<div class="chat-actions"><label class="btn small" for="cvUp">'+t.fromOld+'</label><input type="file" id="cvUp" accept="application/pdf,image/png,image/jpeg,image/webp" hidden><button class="btn small" data-c="restart">'+t.restart+'</button>'+(chat.mode==='smart'?'<button class="btn small" data-c="toguided">'+t.toGuided+'</button>':'<button class="btn small" data-c="tosmart">'+t.toSmart+'</button>')+'</div>';
  h+='<div class="hint">'+t.uploadNote+'</div>';
  h+='<div class="chat-log" id="chatLog"></div><div id="chatExtra" class="chat-extra"></div>';
  h+='<div class="chat-bar"><textarea id="chatIn" dir="auto" placeholder="'+esc(t.placeholder)+'"></textarea><button class="btn primary" data-c="send">'+t.send+'</button></div><div class="hint" id="chatHint"></div>';
+ if(!chat.mode)chat.mode=chatKey()?'smart':'guided';
  var pane=$('paneChat');pane.innerHTML=h;
  var inp=$('chatIn'),up=$('cvUp');
  inp.addEventListener('keydown',function(e){
   if(e.key!=='Enter'||e.shiftKey)return;
-  if(chat.step==='exp_details'||chat.step==='proj_details')return;
-  e.preventDefault();var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);
+  if(chat.mode!=='smart'&&(chat.step==='exp_details'||chat.step==='proj_details'))return;
+  e.preventDefault();if(chatBusy&&chat.mode==='smart')return;var v=inp.value;if(v.trim()){inp.value='';chatAnswer(v)}
  });
  up.addEventListener('change',function(){var f=up.files&&up.files[0];up.value='';chatUpload(f)});
  pane.onclick=function(e){
   var b=e.target.closest('[data-c]');if(!b)return;var a=b.getAttribute('data-c');
-  if(a==='send'){var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);else chatSay('bot',t.nothing)}
+  if(a==='send'){var v=inp.value;if(!v.trim())chatSay('bot',t.nothing);else if(!(chatBusy&&chat.mode==='smart')){inp.value='';chatAnswer(v)}}
+  else if(a==='pacc'||a==='ptype'||a==='pskip'){propAct(a,b.getAttribute('data-id'))}
+  else if(a==='paccall'){propAll()}
+  else if(a==='retry'){if(!chatBusy&&chat.retryText)smartSend(chat.retryText,true)}
+  else if(a==='toguided'){toGuided()}
+  else if(a==='tosmart'){toSmart()}
   else if(a==='restart'){chatRestart()}
   else if(a==='goai'){tab='ai';applyUi()}
   else if(a==='fill'){applyCvDraft(chat.pending);chatSay('bot',t.filled)}
@@ -657,7 +992,7 @@ document.addEventListener('click',function(e){
   case 'bExp':var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});var a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='cv-data.json';document.body.appendChild(a2);a2.click();a2.remove();break;
   case 'bImp':$('fileIn').click();break;
   case 'bEx':if(confirm(t.confirmReset)){S=example(S.cvLang);autoFont();rebuild();render()}break;
-  case 'bReset':if(confirm(t.confirmReset)){var u=S.uiLang;S=blank();S.uiLang=u;localStorage.removeItem(KEY);localStorage.removeItem(CKEY);chat={msgs:[],step:'idle',cur:{},pending:null,sum:null};rebuild();render()}break;
+  case 'bReset':if(confirm(t.confirmReset)){var u=S.uiLang;S=blank();S.uiLang=u;localStorage.removeItem(KEY);localStorage.removeItem(CKEY);chat={msgs:[],step:'idle',cur:{},pending:null,sum:null,props:[]};rebuild();render()}break;
   case 'aiClear':localStorage.removeItem(AIKEY);buildAi();break;
   case 'aiImp':var tx=$('aiText').value.trim();if(tx)callAi('Improve this CV text. Keep the same language ('+langName()+'), keep it truthful, concise and professional, and do not invent facts. Return only the improved text.\n\n'+tx);break;
   case 'aiSum':callAi('Write a 2 to 3 sentence professional CV summary in '+langName()+' from this CV data. Use only facts in the data. Return only the summary.\n\n'+cvText());break;
