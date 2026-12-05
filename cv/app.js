@@ -187,8 +187,8 @@ function buildAi(){
  h+='<div class="seg" style="margin-top:8px"><button class="btn primary" id="aiImp">'+t.improve+'</button><button class="btn" id="aiSum">'+t.writeSum+'</button></div><div id="aiRes">'+aiMsg+'</div>';
  $('paneAi').innerHTML=h;
 }
-function defModel(p){return p==='gemini'?'gemini-flash-lite-latest':'claude-haiku-5-5'}
-var STALE=['gemini-1.5-flash','gemini-1.5-flash-8b','gemini-1.5-pro','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5','gemini-3.8-flash','gemini-flash-latest'];
+function defModel(p){return p==='gemini'?'gemini-3.5-flash':'claude-haiku-5-5'}
+var STALE=['gemini-1.5-flash','gemini-1.5-flash-8b','gemini-1.5-pro','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5','gemini-3.8-flash','gemini-flash-latest','gemini-flash-lite-latest'];
 (function(){try{var c=JSON.parse(localStorage.getItem(AIKEY)||'null');if(c&&c.model&&STALE.indexOf(c.model)>-1){c.model=defModel(c.provider||'gemini');localStorage.setItem(AIKEY,JSON.stringify(c))}}catch(e){}})();
 function saveAiCfg(){var c={provider:$('aiProv').value,model:$('aiModel').value.trim(),key:cleanKey($('aiKey').value)};localStorage.setItem(AIKEY,JSON.stringify(c));return c}
 function setRes(html){aiMsg=html;var r=$('aiRes');if(r)r.innerHTML=html}
@@ -316,6 +316,7 @@ ar:{tab:'مساعد المحادثة',
  youWrote:'كتبت',suggest:'المقترح',accept:'اقبل المقترح',asTyped:'استخدم زي ما كتبت',skipP:'تجاهل',acceptAll:'اقبل الكل',
  newItem:'عنصر جديد',editItem:'تعديل العنصر',
  warnNum:'أرقام مش مكتوبة في كلامك، راجعها:',
+ addedWords:'كلمات اتزادت عن اللي كتبته، امسحها لو مش قصدك:',
  orderErr:'التاريخ كان مقلوب (النهاية قبل البداية). قلبته في المقترح، اتأكد إنه صح.',
  futureErr:'تاريخ في المستقبل. اكتب التاريخ الصح أو استخدم زي ما كتبت لو ده صح.',
  oldErr:'سنة البداية قبل 1950. راجعها.',
@@ -385,6 +386,7 @@ en:{tab:'Chat assistant',
  youWrote:'You wrote',suggest:'Suggested',accept:'Accept suggestion',asTyped:'Use as I typed',skipP:'Ignore',acceptAll:'Accept all',
  newItem:'New entry',editItem:'Edit entry',
  warnNum:'Numbers that are not in your messages, please check:',
+ addedWords:'Words added that you did not write, remove them if unintended:',
  orderErr:'The dates were reversed (end before start). I swapped them in the suggestion, please check.',
  futureErr:'A date in the future. Type the right date, or use as typed if it is correct.',
  oldErr:'The start year is before 1950. Please check it.',
@@ -428,7 +430,7 @@ function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}'
 function chatStatus(text){var m=chat.msgs.filter(function(x){return x.tmp});if(m.length){m[m.length-1].t=text;chatPaint()}}
 function pickFallback(prov,key,cur,cb){
  var fin=false;function end(v){if(fin)return;fin=true;cb(v)}
- var stat=prov==='gemini'?['gemini-flash-lite-latest','gemini-3.5-flash','gemini-flash-latest']:['claude-haiku-4-5','claude-sonnet-4-5'];
+ var stat=prov==='gemini'?['gemini-flash-lite-latest','gemini-3.1-flash-lite','gemini-flash-latest']:['claude-haiku-4-5','claude-sonnet-4-5'];
  function stc(){end(stat.filter(function(x){return x!==cur}).slice(0,2))}
  try{
   var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}stc()},8000);
@@ -440,7 +442,7 @@ function pickFallback(prov,key,cur,cb){
    if(j&&prov==='gemini'&&Array.isArray(j.models))ids=j.models.filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>-1}).map(function(m){return String(m.name||'').replace(/^models\//,'')}).filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|vision|robotics|computer|native|omni|transcribe|customtools|nano|banana|preview|exp|thinking)/.test(n)});
    if(j&&prov!=='gemini'&&Array.isArray(j.data))ids=j.data.map(function(m){return String(m.id||'')}).filter(function(n){return /^claude-/.test(n)&&/(haiku|sonnet)/.test(n)});
    ids=ids.filter(function(n){return n!==cur});
-   var PREF=['gemini-flash-lite-latest','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-flash-latest'];function sc(n){var x=PREF.indexOf(n);return x<0?99:x}
+   var PREF=['gemini-flash-lite-latest','gemini-3.1-flash-lite','gemini-3.5-flash','gemini-flash-latest'];function sc(n){var x=PREF.indexOf(n);return x<0?99:x}
    ids.sort(function(a,b){return sc(a)-sc(b)||(a<b?1:-1)});
    if(ids.length)end(ids.slice(0,2));else stc();
   }).catch(function(){clearTimeout(tm);stc()});
@@ -471,7 +473,7 @@ function chatAi(prompt,part,cb,o){
   }
   return {url:url,opt:opt};
  }
- var ms=o.json?20000:30000;
+ var ms=o.json?30000:30000;
  function once(m,cb2){var r=build(m);aiPost(r.url,r.opt,c.key,cb2,ms)}
  function transient(e){if(!e)return false;if(e.keyErr)return false;if(e.netErr)return true;var st=(e.res&&e.res.status)||0;return st===429||st===404||st>=500||!!e.empty}
  chat.keyIssue=false;
@@ -751,7 +753,7 @@ var SMART_SYS='You are a friendly CV-writing assistant chatting with the owner o
 '- experience: orig and val are objects with role, company, period, details (one bullet per line). education: degree, school, period, details. language: name, level. project: name, link, details.\n'+
 '- i is the index of an existing entry from the CV snapshot to change, or null to add a new entry.\n'+
 '- orig is copied word for word from the user message, including its typos and wrong digits. Never leave orig empty when the user typed something for that piece. val is the corrected version: fix Arabic and English spelling, transposed or garbled letters, typos and spacing, then polish the wording for a CV (short bullets that start with an action verb). Keep the same facts.\n'+
-'- details must contain only achievements or duties the user described, one short bullet per line, no leading dashes, and no commentary about corrections or about what you did. role must be a job title the user stated; if he did not state a title, leave role empty and ask for it in question. Do not add words that change the meaning or add claims.\n'+
+'- details must contain only achievements or duties the user described, one short bullet per line, no leading dashes, and no commentary about corrections or about what you did. role must be a job title the user stated; if he did not state a title, leave role empty and ask for it in question. Do not add words to a title, name or company that the user did not write (for example do not turn customer service into customer service representative). Do not add claims.\n'+
 '- For an email address or link, never change it; if the domain looks misspelled, keep it as typed and ask him to confirm in question.\n'+
 '- NEVER invent facts, employers, job titles, dates, numbers, skills or achievements the user did not state. If something is missing or too vague, leave it out and ask for it in "question" (for example a vague job needs company, dates and what they did).\n'+
 '- Put every fact in the right section: studying goes to education, jobs to experience, side work to project.\n'+
@@ -828,6 +830,17 @@ function makeProp(u){
   p.warns=p.warns.concat(r.warns);p.errs=r.errs;
  }
  if(u.k==='email'&&!EMAIL_RE.test(u.val))p.warns.push(t.badEmail);
+ (function(){
+  var pairs=[];
+  if(typeof p.val==='string'){if(u.k==='name'||u.k==='title')pairs.push([p.orig,p.val])}
+  else ['role','company','degree','school'].forEach(function(f){if(p.val[f]!==undefined)pairs.push([p.orig[f],p.val[f]])});
+  var add=[];
+  pairs.forEach(function(x){
+   var o=String(x[0]||'').trim().split(/\s+/).filter(Boolean),v=String(x[1]||'').trim().split(/\s+/).filter(Boolean);
+   if(o.length&&v.length>o.length)v.forEach(function(w){if(o.indexOf(w)<0&&add.indexOf(w)<0)add.push(w)});
+  });
+  if(add.length)p.warns.push(t.addedWords+' '+add.slice(0,5).join(' '));
+ })();
  var txt=typeof p.val==='string'?p.val:Object.keys(p.val).map(function(f){return p.val[f]}).join(' ');
  var allowed=userNums(),bad=(toLatin(txt).match(/[0-9]+/g)||[]).filter(function(x){return !allowed[x]});
  if(bad.length)p.warns.push(t.warnNum+' '+bad.slice(0,4).join(', '));
@@ -835,7 +848,7 @@ function makeProp(u){
 }
 function propKey(p){
  if(typeof p.val==='string')return p.k;
- var F=SEC_KEYS[p.k];return p.k+'|'+(p.i!=null?'i'+p.i:'n'+(p.val[F[0]]||'')+(p.val[F[1]]||''));
+ var v=p.val,nm=p.k==='experience'?(v.company||v.role):(p.k==='education'?(v.school||v.degree):v.name);return p.k+'|'+(p.i!=null?'i'+p.i:'n'+String(nm||'').replace(/\s+/g,' ').trim());
 }
 function addProp(p){chat.props=(chat.props||[]).filter(function(x){return propKey(x)!==propKey(p)});chat.props.push(p)}
 function labelOf(k,f){
