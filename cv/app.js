@@ -21,6 +21,13 @@ ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:
  modelHint:'اسم النموذج ده مش متاح دلوقتي. غيّر خانة «النموذج» لاسم النموذج الحالي عند المزوّد (الافتراضي الجديد اتحط تلقائياً) وجرب تاني.',
  noKey:'اكتب المفتاح أولاً.',working:'جارٍ العمل...',
  corsErr:'فشل الطلب. غالباً المتصفح حجب الاتصال (CORS) أو لا يوجد إنترنت أو المفتاح غير صحيح.',
+ netErr:'مفيش اتصال بالسيرفر. اتأكد من الإنترنت وجرب تاني. لو الإنترنت شغال، شوف لو فيه مانع إعلانات أو وضع توفير بيانات في المتصفح بيقطع الطلب.',
+ timeoutErr:'السيرفر ماردش في 45 ثانية. جرب تاني.',
+ badKey:'المفتاح مرفوض. اتأكد إنه مفتاح Gemini صح من aistudio.google.com.',
+ quotaErr:'وصلت لحد الاستخدام المسموح للمفتاح ده. استنى شوية أو جرب مفتاح تاني.',
+ notJson:'السيرفر رد برد مش مفهوم (مش JSON).',
+ emptyAns:'السيرفر رجّع رد فاضي من غير نص. جرب تاني أو قصّر النص.',
+ keyChars:'المفتاح فيه حرف مخفي أو مسافة، غالباً جاي مع النسخ. امسح المفتاح والصقه تاني.',
  apiErr:'رد المزوّد برسالة خطأ: ',
  sections:{summary:'نبذة مختصرة',experience:'الخبرة العملية',education:'التعليم',skills:'المهارات',languages:'اللغات',projects:'المشاريع'}},
 en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design',tabAi:'AI helper',tabChat:'Chat assistant',tabPreview:'Preview',
@@ -42,6 +49,13 @@ en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design'
  modelHint:'This model name is not available any more. Change the Model field to the provider\'s current model name (the new default is set automatically) and try again.',
  noKey:'Enter a key first.',working:'Working...',
  corsErr:'Request failed. Most likely the browser blocked the call (CORS), you are offline, or the key is wrong.',
+ netErr:'No connection to the server. Check your internet and try again. If you are online, an ad blocker or the browser data-saver may be cutting the request.',
+ timeoutErr:'The server did not answer within 45 seconds. Try again.',
+ badKey:'The key was rejected. Make sure it is a valid Gemini key from aistudio.google.com.',
+ quotaErr:'This key has hit its usage limit. Wait a bit or use another key.',
+ notJson:'The server answered with something the app could not read (not JSON).',
+ emptyAns:'The server returned an empty answer. Try again or shorten the text.',
+ keyChars:'The key has a hidden character or a space, usually picked up when copying. Clear it and paste the key again.',
  apiErr:'The provider returned an error: ',
  sections:{summary:'Summary',experience:'Experience',education:'Education',skills:'Skills',languages:'Languages',projects:'Projects'}}
 };
@@ -174,10 +188,52 @@ function buildAi(){
  $('paneAi').innerHTML=h;
 }
 function defModel(p){return p==='gemini'?'gemini-3.8-flash':'claude-haiku-5-5'}
-var STALE=['gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5'];
+var STALE=['gemini-1.5-flash','gemini-1.5-flash-8b','gemini-1.5-pro','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5'];
 (function(){try{var c=JSON.parse(localStorage.getItem(AIKEY)||'null');if(c&&c.model&&STALE.indexOf(c.model)>-1){c.model=defModel(c.provider||'gemini');localStorage.setItem(AIKEY,JSON.stringify(c))}}catch(e){}})();
-function saveAiCfg(){var c={provider:$('aiProv').value,model:$('aiModel').value.trim(),key:$('aiKey').value.trim()};localStorage.setItem(AIKEY,JSON.stringify(c));return c}
+function saveAiCfg(){var c={provider:$('aiProv').value,model:$('aiModel').value.trim(),key:cleanKey($('aiKey').value)};localStorage.setItem(AIKEY,JSON.stringify(c));return c}
 function setRes(html){aiMsg=html;var r=$('aiRes');if(r)r.innerHTML=html}
+/* ---------- shared AI transport (helper tab + chat tab) ---------- */
+var AI_TIMEOUT=45000;
+function cleanKey(k){return String(k==null?'':k).replace(/[^\x21-\x7E]/g,'')}
+function aiPost(url,opt,key,cb){
+ if(cleanKey(key)!==String(key==null?'':key)){cb({keyErr:'chars'});return}
+ var ctl=null,tm=null;
+ try{if(window.AbortController){ctl=new AbortController();opt.signal=ctl.signal;tm=setTimeout(function(){try{ctl.abort()}catch(e){}},AI_TIMEOUT)}}catch(e){}
+ fetch(url,opt).then(function(r){
+  return r.text().then(function(txt){var j=null;try{j=JSON.parse(txt)}catch(e){j=null}return {ok:r.ok,status:r.status,json:j}});
+ }).then(function(res){
+  if(tm)clearTimeout(tm);
+  if(!res.ok||!res.json){cb({res:res});return}
+  var j=res.json,out='';
+  if(j.candidates){
+   var cand=j.candidates[0]||{},parts=(cand.content&&cand.content.parts)||[];
+   out=parts.map(function(p){return p.text||''}).join('');
+  }else if(j.content){
+   out=j.content.map(function(p){return p.text||''}).join('');
+  }
+  out=String(out||'').trim();
+  if(!out){cb({res:res,empty:true});return}
+  cb(null,out);
+ }).catch(function(e){
+  if(tm)clearTimeout(tm);
+  var n=(e&&e.name)||'',m=(e&&e.message)||String(e||'');
+  cb({netErr:(n==='AbortError'?'timeout':((n?n+': ':'')+m))});
+ });
+}
+function aiReason(e){
+ var t=tr();
+ if(!e)return '';
+ if(e.keyErr)return t.keyChars;
+ if(e.netErr==='timeout')return t.timeoutErr;
+ if(e.netErr)return t.netErr+' ('+e.netErr+')';
+ var res=e.res||{},j=res.json||{},m=(j.error&&(j.error.message||j.error.status||j.error.type))||'',st=res.status||0;
+ if(st===401||st===403||(st===400&&/api key|api_key|unauthenticated|permission/i.test(m)))return t.badKey+' ('+(m||('HTTP '+st))+')';
+ if(st===429)return t.quotaErr+' ('+(m||'HTTP 429')+')';
+ if(!res.ok)return t.apiErr+(m||('HTTP '+st))+' ('+st+')'+(/model/i.test(m)&&/(no longer|not found|not available|not supported|deprecat|retired|does not exist|invalid)/i.test(m)?'\n'+t.modelHint:'');
+ if(e.empty)return t.emptyAns+' (HTTP '+st+')';
+ if(!res.json)return t.notJson+' (HTTP '+st+')';
+ return t.apiErr+'HTTP '+st;
+}
 function callAi(prompt){
  var t=tr(),c=saveAiCfg();if(!c.key){setRes('<div class="err">'+t.noKey+'</div>');return}
  setRes('<div class="hint">'+t.working+'</div>');
@@ -190,12 +246,11 @@ function callAi(prompt){
   opt={method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
    body:JSON.stringify({model:c.model||defModel('claude'),max_tokens:600,messages:[{role:'user',content:prompt}]})};
  }
- fetch(url,opt).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})}).then(function(x){
-  if(!x.ok){var m=(x.j&&x.j.error&&(x.j.error.message||x.j.error.type))||'unknown';var hint=(/model/i.test(m)&&/(no longer|not found|not available|not supported|deprecat|retired|does not exist)/i.test(m))?'<br><b>'+t.modelHint+'</b>':'';setRes('<div class="err">'+t.apiErr+esc(m)+hint+'</div>');return}
-  var out=c.provider==='gemini'?((x.j.candidates||[{}])[0].content||{parts:[]}).parts.map(function(p){return p.text||''}).join(''):(x.j.content||[]).map(function(p){return p.text||''}).join('');
-  aiOut=out.trim();
+ aiPost(url,opt,c.key,function(err,out){
+  if(err){setRes('<div class="err" dir="auto">'+esc(aiReason(err))+'</div>');return}
+  aiOut=String(out||'').trim();
   setRes('<div class="ok" dir="auto">'+esc(aiOut)+'</div><div class="seg"><button class="btn" id="aiUse">'+t.useSum+'</button><button class="btn" id="aiCopy">'+t.copy+'</button></div>');
- }).catch(function(){setRes('<div class="err">'+t.corsErr+'</div>')});
+ });
 }
 function langName(){return S.cvLang==='ar'?'Arabic':'English'}
 function cvText(){return JSON.stringify({title:S.p.title,experience:S.experience,education:S.education,skills:S.skills})}
@@ -292,7 +347,8 @@ en:{tab:'Chat assistant',
  restartOk:'Starting over. I will ask again, and anything you typed will change.',
  nothing:'Nothing to read. Type an answer first.'}
 };
-var chat={msgs:[],step:'idle',cur:{},pending:null,sum:null};
+var chat={msgs:[],step:'idle',cur:{},pending:null,sum:null,keyIssue:false};
+var chatBusy=false;
 try{var _ch=JSON.parse(localStorage.getItem(CKEY)||'null');if(_ch&&_ch.msgs)chat=_ch}catch(e){}
 function ct(){return CH[S.uiLang]}
 function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e){}}
@@ -306,6 +362,7 @@ function chatPaint(){
  if(bx){
   var h='';
   if(chat.pending)h+='<button class="btn primary" data-c="fill">'+t.fill+'</button><button class="btn" data-c="cancelfill">'+t.cancel+'</button>';
+  if(chat.keyIssue)h+='<button class="btn small" data-c="goai">'+t.openAi+'</button>';
   if(chat.sum)h+='<div class="ok" dir="auto">'+esc(chat.sum)+'</div><button class="btn primary" data-c="usesum">'+t.useSum+'</button><button class="btn" data-c="closesum">'+t.cancel+'</button>';
   if((chat.step==='done'||chat.canImprove)&&!chat.sum)h+='<button class="btn" data-c="sum">'+t.improveSum+'</button><button class="btn" data-c="exp">'+t.improveExp+'</button>';
   bx.innerHTML=h;
@@ -313,11 +370,13 @@ function chatPaint(){
  var hn=$('chatHint');
  if(hn)hn.textContent=(chat.step==='exp_details'||chat.step==='proj_details')?t.enterHint:'';
 }
-function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}return c&&c.key?c:null}
+function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}if(!c||!c.key)return null;var k=cleanKey(c.key);if(k!==c.key){c.key=k;try{localStorage.setItem(AIKEY,JSON.stringify(c))}catch(e){}}return c.key?c:null}
 function chatAi(prompt,part,cb){
  var c=chatKey(),t=ct();
  if(!c){cb(null,ct().noKey);return}
  var prov=c.provider||'gemini',model=c.model||defModel(prov),url,opt;
+ if(prov==='gemini'&&!/^gemini-/.test(model))model=defModel('gemini');
+ if(prov!=='gemini'&&!/^claude-/.test(model))model=defModel('claude');
  if(prov==='gemini'){
   url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
   var parts=[];if(part)parts.push({inline_data:{mime_type:part.mime,data:part.b64}});parts.push({text:prompt});
@@ -332,11 +391,15 @@ function chatAi(prompt,part,cb){
   content.push({type:'text',text:prompt});
   opt={method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:model,max_tokens:2000,messages:[{role:'user',content:content}]})};
  }
- fetch(url,opt).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
-  if(!x.ok){var m=(x.j&&x.j.error&&(x.j.error.message||x.j.error.type))||'unknown';cb(null,tr().apiErr+m);return}
-  var out=prov==='gemini'?(((x.j.candidates||[{}])[0].content||{parts:[]}).parts||[]).map(function(p){return p.text||''}).join(''):((x.j.content||[]).map(function(p){return p.text||''}).join(''));
+ chat.keyIssue=false;
+ aiPost(url,opt,c.key,function(err,out){
+  if(err){
+   if(err.keyErr||(err.res&&(err.res.status===400||err.res.status===401||err.res.status===403))){chat.keyIssue=true;chatSave()}
+   cb(null,aiReason(err));return
+  }
+  if(chat.keyIssue){chat.keyIssue=false;chatSave()}
   cb(String(out||'').trim(),null);
- }).catch(function(){cb(null,tr().corsErr)});
+ });
 }
 var CV_PROMPT='Read this CV file and return ONLY a JSON object, no markdown and no code fences, with exactly this shape:\n'+
 '{"name":"","title":"","email":"","phone":"","location":"","link":"","summary":"","experience":[{"role":"","company":"","period":"","details":""}],"education":[{"degree":"","school":"","period":"","details":""}],"skills":"","languages":[{"name":"","level":""}],"projects":[{"name":"","link":"","details":""}]}\n'+
@@ -393,7 +456,9 @@ function chatUpload(file){
   var s=String(fr.result||''),b64=s.slice(s.indexOf(',')+1);
   if(!b64){chatSay('bot',t.badFile);return}
   chatSay('bot',t.reading);
+  chatBusy=true;
   chatAi(CV_PROMPT,{mime:file.type,b64:b64},function(out,err){
+   chatBusy=false;
    if(err){chatSay('bot',err);return}
    var d=parseJsonBlock(out);
    if(!d){chatSay('bot',t.parseFail);return}
@@ -406,10 +471,12 @@ function chatUpload(file){
 }
 function chatImproveSummary(){
  var t=ct();
+ if(chatBusy)return;
  if(!S.summary.trim()){chatSay('bot',t.noSum);return}
  if(!chatKey()){chatSay('bot',t.noKey);return}
- chatSay('bot',t.improving);
- chatAi('Rewrite this CV summary in '+langName()+'. Keep it truthful, 2 to 3 sentences, professional, and use only facts in the text. Return only the summary.\n\n'+S.summary,null,function(out,err){
+ chatBusy=true;chatSay('bot',t.improving);
+  chatAi('Rewrite this CV summary in '+langName()+'. Keep it truthful, 2 to 3 sentences, professional, and use only facts in the text. Return only the summary.\n\n'+S.summary,null,function(out,err){
+  chatBusy=false;
   if(err){chatSay('bot',err);return}
   if(!out){chatSay('bot',t.parseFail);return}
   chat.sum=out.replace(/^["']|["']$/g,'');chatSave();chatSay('bot',t.sumHint);chatPaint();
@@ -417,11 +484,13 @@ function chatImproveSummary(){
 }
 function chatImproveExp(){
  var t=ct();
+ if(chatBusy)return;
  if(!S.experience.length){chatSay('bot',t.noExp);return}
  if(!chatKey()){chatSay('bot',t.noKey);return}
- chatSay('bot',t.improving);
+ chatBusy=true;chatSay('bot',t.improving);
  var data=S.experience.map(function(e,i){return {i:i,role:e.role,company:e.company,details:e.details}});
- chatAi('Improve the CV bullets below in '+langName()+'. Keep every fact, do not invent anything, keep 2 to 4 bullets each, one per line, start each with a strong verb. Return ONLY JSON: {"items":[{"i":0,"details":"line1\\nline2"}]}.\n\n'+JSON.stringify(data),null,function(out,err){
+  chatAi('Improve the CV bullets below in '+langName()+'. Keep every fact, do not invent anything, keep 2 to 4 bullets each, one per line, start each with a strong verb. Return ONLY JSON: {"items":[{"i":0,"details":"line1\\nline2"}]}.\n\n'+JSON.stringify(data),null,function(out,err){
+  chatBusy=false;
   if(err){chatSay('bot',err);return}
   var d=parseJsonBlock(out);
   if(!d||!Array.isArray(d.items)){chatSay('bot',t.parseFail);return}
@@ -435,6 +504,7 @@ function clearCvData(){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,
 function hasCvData(){return !!(S.p.name||S.p.title||S.p.email||S.p.phone||S.p.location||S.p.link||S.summary||S.experience.length||S.education.length||S.skills||S.languages.length||S.projects.length)}
 function chatRestart(){
  if(hasCvData()&&!confirm(ct().restartConfirm))return;
+ chatBusy=false;
  clearCvData();syncForm();
  chat.msgs=[];chat.step='name';chat.cur={};chat.pending=null;chat.sum=null;chatSave();
  chatSay('bot',ct().intro);chatSay('bot',ct().qName);
