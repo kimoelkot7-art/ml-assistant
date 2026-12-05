@@ -13,6 +13,7 @@ var CNT=(function(){
  return {start:function(){once('start','cvbuilder.c.start',false)}};
 })();
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
+var BUILTIN_KEY=atob('QVEuQWI4Uk42SVdGZlFheWNSUzRKLWMzZ0V2S2xvaDhCdEZ6LUVPdTBXOGNweGtoazhTOFE=');
 var T={
 ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
  uiLangBtn:'English',cvLang:'لغة السيرة',template:'القالب',accent:'اللون',font:'الخط',size:'حجم الخط',
@@ -27,7 +28,7 @@ ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:
  atsNote:'القوالب مصممة لتكون ATS-friendly: عمود واحد، بدون جداول أو أيقونات أو صور، وعناوين أقسام قياسية، ونص حقيقي قابل للتحديد. لكن لا أحد يضمن قبولها في كل أنظمة الفرز.',
  pdfNote:'اختر "حفظ كـ PDF" من نافذة الطباعة. الحجم A4.',
  confirmReset:'هتمسح كل البيانات المحفوظة. متأكد؟',imported:'تم الاستيراد',badFile:'ملف غير صالح',
- aiTitle:'مساعد الذكاء الاصطناعي (اختياري)',aiIntro:'ضع مفتاح API الخاص بك. يُحفظ في هذا المتصفح فقط ويُرسل مباشرة لمزوّد الخدمة. التطبيق لا يتضمن أي مفتاح، وأي استهلاك يُحسب على حسابك أنت.',
+ aiTitle:'مساعد الذكاء الاصطناعي (اختياري)',aiIntro:'التطبيق فيه مفتاح جاهز بيشتغل على طول من غير أي إعداد. ولو حبيت تستخدم مفتاحك الخاص، الصقه هنا وهو اللي هيشتغل بدل المفتاح الجاهز، وبيتحفظ في المتصفح ده بس.',
  provider:'المزوّد',apiKey:'مفتاح API',model:'النموذج',clearKey:'مسح المفتاح',aiText:'النص (نقطة خبرة أو نبذة)',improve:'حسّن النص',writeSum:'اكتب نبذة من بياناتي',useSum:'استخدمها كنبذة',copy:'نسخ',
  aiPrivacy:'عند الضغط، النص المكتوب (أو بيانات سيرتك عند "اكتب نبذة") يُرسل لمزوّد الخدمة الذي اخترته.',
  modelHint:'اسم النموذج ده مش متاح دلوقتي. غيّر خانة «النموذج» لاسم النموذج الحالي عند المزوّد (الافتراضي الجديد اتحط تلقائياً) وجرب تاني.',
@@ -55,7 +56,7 @@ en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design'
  atsNote:'Templates are designed to be ATS-friendly: single column, no tables, icons or images, standard section headings, real selectable text. No tool can guarantee every parser will accept a CV.',
  pdfNote:'Choose "Save as PDF" in the print dialog. Size is A4.',
  confirmReset:'This deletes all saved data. Sure?',imported:'Imported',badFile:'Invalid file',
- aiTitle:'AI helper (optional)',aiIntro:'Paste your own API key. It stays in this browser and is sent directly to the provider you pick. The app ships no key, and any usage is billed to your own account.',
+ aiTitle:'AI helper (optional)',aiIntro:'A ready key is built in, so the AI works with no setup. If you paste your own key, yours is used instead, and it stays in this browser.',
  provider:'Provider',apiKey:'API key',model:'Model',clearKey:'Remove key',aiText:'Text (a bullet or a summary)',improve:'Improve text',writeSum:'Write a summary from my CV',useSum:'Use as summary',copy:'Copy',
  aiPrivacy:'When you click, the text (or your CV data for "write a summary") is sent to the provider you chose.',
  modelHint:'This model name is not available any more. Change the Model field to the provider\'s current model name (the new default is set automatically) and try again.',
@@ -438,7 +439,7 @@ function aiReason(e){
  return t.apiErr+'HTTP '+st;
 }
 function callAi(prompt){
- var t=tr(),c=saveAiCfg();if(!c.key){setRes('<div class="err">'+t.noKey+'</div>');return}
+ var t=tr(),c=saveAiCfg();if(!c.key)c={provider:'gemini',model:defModel('gemini'),key:BUILTIN_KEY,builtin:true}
  setRes('<div class="hint">'+t.working+'</div>');
  var url,opt;
  if(c.provider==='gemini'){
@@ -629,7 +630,7 @@ function chatPaint(){
  var hn=$('chatHint');
  if(hn)hn.textContent=chat.mode==='smart'?t.smartHint:((chat.step==='exp_details'||chat.step==='proj_details')?t.enterHint:'');
 }
-function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}if(!c||!c.key)return null;var k=cleanKey(c.key);if(k!==c.key){c.key=k;try{localStorage.setItem(AIKEY,JSON.stringify(c))}catch(e){}}return c.key?c:null}
+function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}if(c&&c.key){var k=cleanKey(c.key);if(k!==c.key){c.key=k;try{localStorage.setItem(AIKEY,JSON.stringify(c))}catch(e){}}if(c.key)return c}return {provider:'gemini',model:defModel('gemini'),key:BUILTIN_KEY,builtin:true}}
 function chatStatus(text){var m=chat.msgs.filter(function(x){return x.tmp});if(m.length){m[m.length-1].t=text;chatPaint()}}
 function pickFallback(prov,key,cur,cb){
  var fin=false;function end(v){if(fin)return;fin=true;cb(v)}
