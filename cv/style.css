@@ -136,3 +136,14 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .pcard .pw{background:#fff7e0;border:1px solid #f0d58a;border-radius:8px;padding:6px;margin-top:6px}
 .pcard .pb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .pcard .err{margin:6px 0 0}
+
+/* pdf hint sheet */
+#pdfSheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+#pdfSheet .pdf-card{background:#fff;border-radius:14px;padding:16px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#pdfSheet h3{margin:0 0 8px;font-size:17px}
+#pdfSheet ol{margin:0 0 10px;padding-inline-start:22px;line-height:1.8;font-size:14px}
+#pdfSheet .pdf-skip{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0 12px}
+#pdfSheet .pdf-act{display:flex;gap:8px;flex-wrap:wrap}
+#pdfSheet .pdf-act .btn{flex:1;min-height:44px}
+@media(min-width:600px){#pdfSheet{align-items:center}}
+@media print{#pdfSheet{display:none!important}}
