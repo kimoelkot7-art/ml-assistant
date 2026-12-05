@@ -442,7 +442,6 @@ function chatStart(){
  if(!chat.msgs.length){
   if(formIsExample()){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,template:S.template,accent:S.accent,font:S.font,size:S.size});syncForm()}
   chatSay('bot',ct().intro);
-  if(!chatKey())chatSay('bot',ct().noKey);
   chat.step='name';chatSave();chatSay('bot',ct().qName);
  }
 }
