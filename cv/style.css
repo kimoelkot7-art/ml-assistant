@@ -128,3 +128,11 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
  #chatLog{flex:1 1 auto;max-height:none;min-height:90px}
  #chatHint:empty{display:none}
 }
+.pcard{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;font-size:13px}
+.pcard .ph{font-weight:700;margin-bottom:4px}
+.pcard .pl{color:#5b6472;font-size:12px;margin-top:4px}
+.pcard .pv{white-space:pre-wrap;background:#f4f5f7;border-radius:6px;padding:6px;overflow-wrap:anywhere}
+.pcard .pv.new{background:#e8f7ec}
+.pcard .pw{background:#fff7e0;border:1px solid #f0d58a;border-radius:8px;padding:6px;margin-top:6px}
+.pcard .pb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pcard .err{margin:6px 0 0}
