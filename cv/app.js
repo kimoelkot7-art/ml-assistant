@@ -1018,7 +1018,7 @@ document.addEventListener('click',function(e){
  if(b.dataset.col){S.accent=b.dataset.col;buildDesign();render();return}
  switch(b.id){
   case 'uiLang':S.uiLang=S.uiLang==='ar'?'en':'ar';rebuild();render();break;
-  case 'btnPdf':window.print();break;
+  case 'btnPdf':startPdf();break;
   case 'bExp':var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});var a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='cv-data.json';document.body.appendChild(a2);a2.click();a2.remove();break;
   case 'bImp':$('fileIn').click();break;
   case 'bEx':if(confirm(t.confirmReset)){S=example(S.cvLang);autoFont();rebuild();render()}break;
@@ -1038,4 +1038,27 @@ if(q.get('tpl'))S.template=q.get('tpl');
 if(q.get('ui'))S.uiLang=q.get('ui');
 if(q.get('tab'))tab=q.get('tab');
 rebuild();render();
+
+/* ===== PDF hint sheet ===== */
+function startPdf(){
+ var skip=false;try{skip=localStorage.getItem('cvbuilder.pdfhint')==='1'}catch(e){}
+ if(skip){window.print();return}
+ var ar=S.uiLang==='ar';
+ var old=document.getElementById('pdfSheet');if(old)old.remove();
+ var d=document.createElement('div');d.id='pdfSheet';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.dir=ar?'rtl':'ltr';
+ d.innerHTML='<div class="pdf-card"><h3></h3><ol></ol><label class="pdf-skip"><input type="checkbox"> <span></span></label><div class="pdf-act"><button class="btn primary" data-go></button><button class="btn" data-x></button></div></div>';
+ var T2=ar?{h:'حفظ السيرة كملف PDF',st:['هتفتحلك شاشة الطباعة بعد الضغط على «فتح الطباعة».','فوق في الشاشة، دوس على القائمة اللي جنب «الطابعة» واختار «حفظ كـ PDF». لو ملقتهاش، افتح النقط التلاتة.','دوس على زرار التحميل (سهم تحميل أو «حفظ»).'],skip:'مش محتاج أشوفها تاني',go:'فتح الطباعة',x:'إلغاء'}
+ :{h:'Save your CV as a PDF',st:['Tap "Open print" and the print screen opens.','At the top, choose "Save as PDF" from the printer list, or from the three-dot menu ⋮.','Tap the download (or Save) button.'],skip:"Don't show this again",go:'Open print',x:'Cancel'};
+ d.querySelector('h3').textContent=T2.h;
+ T2.st.forEach(function(t){var li=document.createElement('li');li.textContent=t;d.querySelector('ol').appendChild(li)});
+ d.querySelector('.pdf-skip span').textContent=T2.skip;
+ d.querySelector('[data-go]').textContent=T2.go;d.querySelector('[data-x]').textContent=T2.x;
+ function close(){d.remove()}
+ d.querySelector('[data-x]').onclick=close;
+ d.onclick=function(e){if(e.target===d)close()};
+ d.querySelector('[data-go]').onclick=function(){
+  try{if(d.querySelector('input').checked)localStorage.setItem('cvbuilder.pdfhint','1')}catch(e){}
+  close();setTimeout(function(){window.print()},60)};
+ document.body.appendChild(d);d.querySelector('[data-go]').focus();
+}
 })();
