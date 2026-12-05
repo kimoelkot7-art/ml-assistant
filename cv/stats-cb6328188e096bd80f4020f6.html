@@ -1,0 +1,11 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>إحصائيات السيرة</title>
+<style>body{font-family:system-ui,sans-serif;background:#f5f6fa;margin:0;padding:24px;color:#1b1f3b}h1{font-size:20px}.c{background:#fff;border-radius:14px;padding:18px;margin:12px 0;box-shadow:0 1px 4px #0001}.c b{display:block;font-size:38px}small{color:#667}</style></head><body>
+<h1>إحصائيات صفحة السيرة الذاتية</h1>
+<div class="c"><small>فتحوا اللينك (مرة لكل جهاز في اليوم)</small><b id="visit">…</b></div>
+<div class="c"><small>بدأوا يكتبوا سيرة</small><b id="start">…</b></div>
+<div class="c"><small>طبعوا / نزّلوا PDF</small><b id="pdf">…</b></div>
+<small>الأرقام مجهولة: مفيش IP ولا اسم. زياراتك إنت مش بتتحسب لو فتحت الصفحة مرة بـ ‎?nocount=1‎</small>
+<script>
+var NS=/github\.io$/.test(location.hostname)?'mlcv-k7q3x9':'mlcv-test';
+['visit','start','pdf'].forEach(function(k){fetch('https://abacus.jasoncameron.dev/get/'+NS+'/'+k).then(function(r){return r.ok?r.json():{value:0}}).then(function(j){document.getElementById(k).textContent=j.value||0}).catch(function(){document.getElementById(k).textContent='؟'})});
+</script></body></html>
