@@ -147,3 +147,22 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 #pdfSheet .pdf-act .btn{flex:1;min-height:44px}
 @media(min-width:600px){#pdfSheet{align-items:center}}
 @media print{#pdfSheet{display:none!important}}
+
+/* translate sheet */
+#tlSheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+#tlSheet .tl-card{max-width:640px;max-height:90vh;overflow:auto}
+#tlSheet h3{margin:0 0 8px;font-size:17px}
+#tlSheet .tl-p{margin:0 0 10px;font-size:14px;line-height:1.7}
+#tlSheet .pdf-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#tlSheet .pdf-act .btn{flex:1;min-height:44px}
+.tl-sec{border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0}
+.tl-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tl-cols{display:grid;grid-template-columns:1fr;gap:6px}
+@media(min-width:600px){.tl-cols{grid-template-columns:1fr 1fr}#tlSheet{align-items:center}}
+.tl-lb{font-size:12px;color:#667}
+.tl-gap{height:8px}
+.tl-tx{font-size:13.5px;line-height:1.6;background:#f6f8fa;border-radius:6px;padding:6px;overflow-wrap:anywhere}
+.tl-t{background:#eaf6ee}
+.tl-box{margin:10px 0}
+@media print{#tlSheet{display:none!important}}
+#tlSheet .tl-card{background:#fff;border-radius:14px;padding:16px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}
