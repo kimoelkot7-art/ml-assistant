@@ -77,7 +77,6 @@ function example(lang){
 var S;
 try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null}
 S=Object.assign(blank(),S||{});S.p=Object.assign(blank().p,S.p||{});
-if(!localStorage.getItem(KEY)){S=example('ar');}
 var tab='edit';
 
 function $(id){return document.getElementById(id)}
@@ -208,7 +207,7 @@ ar:{tab:'مساعد المحادثة',
  intro:'أهلاً هسألك أسئلة قصيرة واحدة واحدة وأملا السيرة الذاتية معاك. تقدر تكتب «تخطي» لأي سؤال اختياري، وتعدّل أي حاجة بعدها من تاب «البيانات».',
  noKey:'ملحوظة: مفيش مفتاح محفوظ. الأسئلة وملء الفورم بيشتغلوا عادي، لكن تحسين النبذة وقراءة سيرة قديمة محتاجين مفتاح من تاب «مساعد الذكاء الاصطناعي».',
  openAi:'افتح تاب المساعد',
- fromOld:'من سيرتي القديمة',restart:'ابدأ من جديد',
+ fromOld:'من سيرتي القديمة',restart:'ابدأ من جديد',restartConfirm:'هيتمسح اللي مكتوب في السيرة الحالية ونبدأ من الأول. متأكد؟',
  placeholder:'اكتب إجابتك هنا...',send:'إرسال',enterHint:'Enter بيعمل سطر جديد هنا. اضغط «إرسال» لما تخلص.',
  qName:'اسمك الكامل إيه؟',
  qTitle:'المسمى الوظيفي اللي بتدور عليه أو شغال فيه دلوقتي؟ (مثال: محاسب أول)',
@@ -252,7 +251,7 @@ en:{tab:'Chat assistant',
  intro:'Hi I will ask a few short questions, one at a time, and fill the CV with you. Type "skip" on any optional question, and you can edit everything afterwards in the Content tab.',
  noKey:'Note: no key is saved. The questions and form filling work anyway, but improving the summary and reading an old CV need a key from the AI helper tab.',
  openAi:'Open the AI helper tab',
- fromOld:'From my old CV',restart:'Start over',
+ fromOld:'From my old CV',restart:'Start over',restartConfirm:'This clears the CV you have now and starts from scratch. Sure?',
  placeholder:'Type your answer...',send:'Send',enterHint:'Enter adds a new line here. Press Send when you are done.',
  qName:'What is your full name?',
  qTitle:'Which job title are you targeting or working in now? (e.g. Senior Accountant)',
@@ -432,7 +431,11 @@ function chatImproveExp(){
   syncForm();chatSay('bot',t.expHint);
  });
 }
+function clearCvData(){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,template:S.template,accent:S.accent,font:S.font,size:S.size})}
+function hasCvData(){return !!(S.p.name||S.p.title||S.p.email||S.p.phone||S.p.location||S.p.link||S.summary||S.experience.length||S.education.length||S.skills||S.languages.length||S.projects.length)}
 function chatRestart(){
+ if(hasCvData()&&!confirm(ct().restartConfirm))return;
+ clearCvData();syncForm();
  chat.msgs=[];chat.step='name';chat.cur={};chat.pending=null;chat.sum=null;chatSave();
  chatSay('bot',ct().intro);chatSay('bot',ct().qName);
 }
@@ -440,7 +443,7 @@ function dataSig(o){return JSON.stringify([o.p,o.summary,o.experience,o.educatio
 function formIsExample(){var s=dataSig(S);return s===dataSig(example('ar'))||s===dataSig(example('en'))}
 function chatStart(){
  if(!chat.msgs.length){
-  if(formIsExample()){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,template:S.template,accent:S.accent,font:S.font,size:S.size});syncForm()}
+  if(formIsExample()){clearCvData();syncForm()}
   chatSay('bot',ct().intro);
   chat.step='name';chatSave();chatSay('bot',ct().qName);
  }
@@ -523,7 +526,7 @@ function buildChat(){
   e.preventDefault();var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);
  });
  up.addEventListener('change',function(){var f=up.files&&up.files[0];up.value='';chatUpload(f)});
- pane.addEventListener('click',function(e){
+ pane.onclick=function(e){
   var b=e.target.closest('[data-c]');if(!b)return;var a=b.getAttribute('data-c');
   if(a==='send'){var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);else chatSay('bot',t.nothing)}
   else if(a==='restart'){chatRestart()}
@@ -534,7 +537,7 @@ function buildChat(){
   else if(a==='exp'){chatImproveExp()}
   else if(a==='usesum'){S.summary=chat.sum;chat.sum=null;chatSave();syncForm();chatSay('bot',t.saved)}
   else if(a==='closesum'){chat.sum=null;chatSave();chatPaint()}
- });
+ };
  chatPaint();chatStart();
 }
 function syncForm(){buildEdit();render()}
@@ -595,7 +598,7 @@ document.addEventListener('click',function(e){
 window.addEventListener('resize',fit);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 var q=new URLSearchParams(location.search);
-if(q.get('cl')){S=example(q.get('cl'));autoFont()}
+if(q.get('cl')){S.cvLang=q.get('cl')==='en'?'en':'ar';autoFont()}
 if(q.get('tpl'))S.template=q.get('tpl');
 if(q.get('ui'))S.uiLang=q.get('ui');
 if(q.get('tab'))tab=q.get('tab');
