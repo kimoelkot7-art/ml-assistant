@@ -1,5 +1,17 @@
 (function(){
 'use strict';
+
+/* anonymous counter: 3 numbers only (opens, started, pdf). No IP, no name, no cookie. */
+var CNT=(function(){
+ var NS=/github\.io$/.test(location.hostname)?'mlcv-k7q3x9':'mlcv-test';
+ var off=false;try{if(/[?&]nocount=1/.test(location.search))localStorage.setItem('cvbuilder.nocount','1');if(/[?&]nocount=0/.test(location.search))localStorage.removeItem('cvbuilder.nocount');off=localStorage.getItem('cvbuilder.nocount')==='1'}catch(e){}
+ function hit(k){if(off)return;try{fetch('https://abacus.jasoncameron.dev/hit/'+NS+'/'+k,{keepalive:true,mode:'cors'}).catch(function(){})}catch(e){}}
+ function once(k,flag,perDay){var v='';try{v=localStorage.getItem(flag)||''}catch(e){}var d=perDay?new Date().toISOString().slice(0,10):'1';if(v===d)return;try{localStorage.setItem(flag,d)}catch(e){}hit(k)}
+ var lastPdf=0;
+ window.addEventListener('beforeprint',function(){var n=Date.now();if(n-lastPdf<10000)return;lastPdf=n;hit('pdf')});
+ once('visit','cvbuilder.c.visit',true);
+ return {start:function(){once('start','cvbuilder.c.start',false)}};
+})();
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
 var T={
 ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
@@ -596,7 +608,7 @@ try{var _ch=JSON.parse(localStorage.getItem(CKEY)||'null');if(_ch&&_ch.msgs)chat
 chat.msgs=(chat.msgs||[]).filter(function(m){return !m.tmp});if(!Array.isArray(chat.props))chat.props=[];
 function ct(){return CH[S.uiLang]}
 function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e){}}
-function chatSay(w,text){chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
+function chatSay(w,text){if(w==='me')CNT.start();chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
 function chatPaint(){
  var el=$('chatLog');if(!el)return;
  el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'" dir="auto">'+esc(m.t)+'</div>'}).join('');
@@ -1184,7 +1196,7 @@ function applyUi(){
 }
 document.addEventListener('input',function(e){
  var n=e.target;
- if(n.dataset&&n.dataset.path){setPath(n.dataset.path,n.value);render();return}
+ if(n.dataset&&n.dataset.path){CNT.start();setPath(n.dataset.path,n.value);render();return}
  if(n.id==='colIn'){S.accent=n.value;render();buildDesign();return}
  if(n.id==='szIn'){S.size=parseFloat(n.value);$('szV').textContent=S.size;render()}
 });
