@@ -187,8 +187,8 @@ function buildAi(){
  h+='<div class="seg" style="margin-top:8px"><button class="btn primary" id="aiImp">'+t.improve+'</button><button class="btn" id="aiSum">'+t.writeSum+'</button></div><div id="aiRes">'+aiMsg+'</div>';
  $('paneAi').innerHTML=h;
 }
-function defModel(p){return p==='gemini'?'gemini-3.8-flash':'claude-haiku-5-5'}
-var STALE=['gemini-1.5-flash','gemini-1.5-flash-8b','gemini-1.5-pro','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5'];
+function defModel(p){return p==='gemini'?'gemini-flash-lite-latest':'claude-haiku-5-5'}
+var STALE=['gemini-1.5-flash','gemini-1.5-flash-8b','gemini-1.5-pro','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash','gemini-2.5-pro','claude-3-5-haiku-latest','claude-haiku-4-5','gemini-3.8-flash','gemini-flash-latest'];
 (function(){try{var c=JSON.parse(localStorage.getItem(AIKEY)||'null');if(c&&c.model&&STALE.indexOf(c.model)>-1){c.model=defModel(c.provider||'gemini');localStorage.setItem(AIKEY,JSON.stringify(c))}}catch(e){}})();
 function saveAiCfg(){var c={provider:$('aiProv').value,model:$('aiModel').value.trim(),key:cleanKey($('aiKey').value)};localStorage.setItem(AIKEY,JSON.stringify(c));return c}
 function setRes(html){aiMsg=html;var r=$('aiRes');if(r)r.innerHTML=html}
@@ -428,8 +428,8 @@ function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}'
 function chatStatus(text){var m=chat.msgs.filter(function(x){return x.tmp});if(m.length){m[m.length-1].t=text;chatPaint()}}
 function pickFallback(prov,key,cur,cb){
  var fin=false;function end(v){if(fin)return;fin=true;cb(v)}
- var stat=prov==='gemini'?['gemini-flash-latest','gemini-flash-lite-latest']:['claude-haiku-4-5','claude-sonnet-4-5'];
- function stc(){var l=stat.filter(function(x){return x!==cur});end(l[0]||null)}
+ var stat=prov==='gemini'?['gemini-flash-lite-latest','gemini-3.5-flash','gemini-flash-latest']:['claude-haiku-4-5','claude-sonnet-4-5'];
+ function stc(){end(stat.filter(function(x){return x!==cur}).slice(0,2))}
  try{
   var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}stc()},8000);
   var url,h;
@@ -437,10 +437,12 @@ function pickFallback(prov,key,cur,cb){
   else{url='https://api.anthropic.com/v1/models?limit=100';h={'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}}
   fetch(url,{headers:h,signal:ctl?ctl.signal:undefined}).then(function(r){return r.ok?r.json():null}).then(function(j){
    clearTimeout(tm);var ids=[];
-   if(j&&prov==='gemini'&&Array.isArray(j.models))ids=j.models.filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>-1}).map(function(m){return String(m.name||'').replace(/^models\//,'')}).filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|vision|exp|thinking|robotics|computer|native)/.test(n)});
+   if(j&&prov==='gemini'&&Array.isArray(j.models))ids=j.models.filter(function(m){return (m.supportedGenerationMethods||[]).indexOf('generateContent')>-1}).map(function(m){return String(m.name||'').replace(/^models\//,'')}).filter(function(n){return /^gemini-/.test(n)&&/flash/.test(n)&&!/(image|tts|audio|live|embed|vision|robotics|computer|native|omni|transcribe|customtools|nano|banana|preview|exp|thinking)/.test(n)});
    if(j&&prov!=='gemini'&&Array.isArray(j.data))ids=j.data.map(function(m){return String(m.id||'')}).filter(function(n){return /^claude-/.test(n)&&/(haiku|sonnet)/.test(n)});
-   ids=ids.filter(function(n){return n!==cur}).sort().reverse();
-   if(ids.length)end(ids[0]);else stc();
+   ids=ids.filter(function(n){return n!==cur});
+   var PREF=['gemini-flash-lite-latest','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-flash-latest'];function sc(n){var x=PREF.indexOf(n);return x<0?99:x}
+   ids.sort(function(a,b){return sc(a)-sc(b)||(a<b?1:-1)});
+   if(ids.length)end(ids.slice(0,2));else stc();
   }).catch(function(){clearTimeout(tm);stc()});
  }catch(e){stc()}
 }
@@ -484,18 +486,26 @@ function chatAi(prompt,part,cb,o){
  }
  once(model,function(e1,o1){
   if(!e1||!transient(e1)){done(e1,o1);return}
+  function fallback(elast){
+   chatStatus(t.busySwitch);
+   pickFallback(prov,c.key,model,function(list){
+    if(!list||!list.length){done(elast);return}
+    (function nxt(n,el){
+     if(n>=list.length){done(el);return}
+     once(list[n],function(e3,o3){
+      if(!e3){done(null,o3,t.switched.replace('%m',list[n]));return}
+      if(!transient(e3)){done(e3);return}
+      nxt(n+1,e3);
+     });
+    })(0,elast);
+   });
+  }
+  if(e1.netErr==='timeout'){fallback(e1);return}
   chatStatus(t.busyRetry);
   setTimeout(function(){
    once(model,function(e2,o2){
     if(!e2||!transient(e2)){done(e2,o2);return}
-    chatStatus(t.busySwitch);
-    pickFallback(prov,c.key,model,function(fm){
-     if(!fm){done(e2);return}
-     once(fm,function(e3,o3){
-      if(!e3)done(null,o3,t.switched.replace('%m',fm));
-      else done(e3);
-     });
-    });
+    fallback(e2);
    });
   },1500);
  });
