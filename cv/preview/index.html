@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Builder | منشئ السيرة الذاتية</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="credit">أداة مجانية من محمود لطفي — لوجه الله، دعوة حلوة تكفي 🤲</div>
+<div class="app-ui">
+  <header class="topbar">
+    <h1 data-i="appName"></h1>
+    <div class="top-actions">
+      <button id="uiLang" class="btn ghost"></button>
+      <button id="btnPdf" class="btn primary" data-i="pdf"></button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-tab="edit" class="on" data-i="tabEdit"></button>
+    <button data-tab="design" data-i="tabDesign"></button>
+    <button data-tab="ai" data-i="tabAi"></button>
+    <button data-tab="chat" data-i="tabChat"></button>
+    <button data-tab="preview" class="only-mobile" data-i="tabPreview"></button>
+  </nav>
+  <main class="layout">
+    <section class="panel" id="panel">
+      <div class="pane" data-pane="edit" id="paneEdit"></div>
+      <div class="pane" data-pane="design" id="paneDesign" hidden></div>
+      <div class="pane" data-pane="ai" id="paneAi" hidden></div>
+      <div class="pane" data-pane="chat" id="paneChat" hidden></div>
+    </section>
+    <section class="preview-wrap" id="previewWrap">
+      <div class="paper-box" id="paperBox"><div id="paper" class="paper"></div></div>
+    </section>
+  </main>
+</div>
+<div id="printRoot"></div>
+<div class="foot" dir="ltr">© 2026 Mahmoud Lotfy</div>
+<script src="app.js"></script>
+</body>
+</html>
