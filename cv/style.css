@@ -105,3 +105,26 @@ input,textarea,select{max-width:100%;min-width:0}
   .seg button{flex:1 1 45%}
   .paper-box{overflow:hidden}
 }
+
+/* ===== chat assistant ===== */
+.chat-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.chat-log{display:flex;flex-direction:column;gap:8px;max-height:46vh;min-height:120px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fbfcfd;margin-top:6px}
+.msg{max-width:88%;padding:8px 10px;border-radius:12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.msg.bot{background:#eef1f6;border:1px solid #dde2ea;align-self:flex-start;border-start-start-radius:4px}
+.msg.me{background:var(--ui);border:1px solid var(--ui);color:#fff;align-self:flex-end;border-end-end-radius:4px}
+.chat-extra{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.chat-extra .ok{width:100%;margin:0}
+.chat-bar{display:flex;gap:6px;margin-top:8px;align-items:flex-end}
+.chat-bar textarea{flex:1;min-height:46px;max-height:130px;resize:vertical}
+.chat-bar .btn{flex:0 0 auto;height:40px}
+@media (max-width:560px){
+ .chat-log{max-height:42vh}
+ .msg{max-width:94%}
+}
+@media (max-width:560px){.tabs{flex-wrap:wrap;row-gap:2px}}
+@media (max-width:560px){
+ #paneChat:not([hidden]){display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:380px}
+ #chatLog{flex:1 1 auto;max-height:none;min-height:90px}
+ #chatHint:empty{display:none}
+}
