@@ -218,6 +218,7 @@ function tlFill(el,txt,rtl){el.innerHTML=String(txt).split('\n').map(function(l)
 
 function langToggle(){
  var target=S.cvLang==='ar'?'en':'ar';tlNoteHide();tlTok++;
+ if(S.cvLang==='ar'&&S.uiLang==='en'){S.uiLang='ar';rebuild();render();return}
  if(!tlHas()){S.uiLang=target;S.cvLang=target;autoFont();rebuild();render();return}
  if(target==='ar'&&S.alt&&S.alt.ar){tlRestore();S.uiLang='ar';rebuild();render();return}
  S.uiLang=target;rebuild();render();
@@ -1162,7 +1163,7 @@ function applyUi(){
  var t=tr(),rtl=S.uiLang==='ar';
  document.documentElement.lang=S.uiLang;document.documentElement.dir=rtl?'rtl':'ltr';
  document.querySelectorAll('[data-i]').forEach(function(n){n.textContent=t[n.getAttribute('data-i')]});
- $('uiLang').textContent=S.cvLang==='ar'?'English':'العربية';
+ $('uiLang').textContent=(S.cvLang==='ar'&&S.uiLang==='ar')?'English':'العربية';
  document.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-pane')!==tab});
  document.querySelectorAll('#tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===tab)});
  document.body.classList.toggle('show-preview',tab==='preview');
