@@ -2,7 +2,7 @@
 'use strict';
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
 var T={
-ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabPreview:'معاينة',
+ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
  uiLangBtn:'English',cvLang:'لغة السيرة',template:'القالب',accent:'اللون',font:'الخط',size:'حجم الخط',
  tClassic:'كلاسيكي',tModern:'عصري',tCompact:'مضغوط',
  personal:'البيانات الشخصية',name:'الاسم الكامل',jobTitle:'المسمى الوظيفي',email:'البريد الإلكتروني',phone:'الهاتف',location:'المدينة / الدولة',link:'رابط (لينكدإن / موقع)',
@@ -23,7 +23,7 @@ ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:
  corsErr:'فشل الطلب. غالباً المتصفح حجب الاتصال (CORS) أو لا يوجد إنترنت أو المفتاح غير صحيح.',
  apiErr:'رد المزوّد برسالة خطأ: ',
  sections:{summary:'نبذة مختصرة',experience:'الخبرة العملية',education:'التعليم',skills:'المهارات',languages:'اللغات',projects:'المشاريع'}},
-en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design',tabAi:'AI helper',tabPreview:'Preview',
+en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design',tabAi:'AI helper',tabChat:'Chat assistant',tabPreview:'Preview',
  uiLangBtn:'العربية',cvLang:'CV language',template:'Template',accent:'Accent colour',font:'Font',size:'Font size',
  tClassic:'Classic',tModern:'Modern',tCompact:'Compact',
  personal:'Personal info',name:'Full name',jobTitle:'Job title',email:'Email',phone:'Phone',location:'City / Country',link:'Link (LinkedIn / website)',
@@ -201,10 +201,349 @@ function callAi(prompt){
 function langName(){return S.cvLang==='ar'?'Arabic':'English'}
 function cvText(){return JSON.stringify({title:S.p.title,experience:S.experience,education:S.education,skills:S.skills})}
 
+/* ---------- chat assistant ---------- */
+var CKEY='cvbuilder.chat';
+var CH={
+ar:{tab:'مساعد المحادثة',
+ intro:'أهلاً هسألك أسئلة قصيرة واحدة واحدة وأملا السيرة الذاتية معاك. تقدر تكتب «تخطي» لأي سؤال اختياري، وتعدّل أي حاجة بعدها من تاب «البيانات».',
+ noKey:'ملحوظة: مفيش مفتاح محفوظ. الأسئلة وملء الفورم بيشتغلوا عادي، لكن تحسين النبذة وقراءة سيرة قديمة محتاجين مفتاح من تاب «مساعد الذكاء الاصطناعي».',
+ openAi:'افتح تاب المساعد',
+ fromOld:'من سيرتي القديمة',restart:'ابدأ من جديد',
+ placeholder:'اكتب إجابتك هنا...',send:'إرسال',enterHint:'Enter بيعمل سطر جديد هنا. اضغط «إرسال» لما تخلص.',
+ qName:'اسمك الكامل إيه؟',
+ qTitle:'المسمى الوظيفي اللي بتدور عليه أو شغال فيه دلوقتي؟ (مثال: محاسب أول)',
+ qEmail:'الإيميل؟ (اكتب «تخطي» لو مش عايزه)',
+ qPhone:'رقم الموبايل؟ (اكتب «تخطي» لو مش عايزه)',
+ qLocation:'المدينة والدولة؟ (مثال: القاهرة، مصر)',
+ qLink:'عندك لينكدإن أو موقع؟ ابعت اللينك أو «تخطي».',
+ qSummary:'اكتب سطرين عن نفسك: خبرتك قد إيه، في إيه، وبتبحث عن إيه؟ (أو «تخطي»)',
+ qExpFirst:'أول خبرة: اسم الشركة؟ (اكتب «تخطي» لو مفيش خبرة)',
+ qExpMore:'فيه خبرة تانية؟ اكتب اسم الشركة، أو «لأ» لو خلصنا.',
+ qRole:'المسمى الوظيفي فيها؟',
+ qPeriod:'الفترة؟ (مثال: 2020 - الآن)',
+ qDetails:'اكتب إنجازاتك فيها، كل إنجاز في سطر.',
+ qEduFirst:'التعليم: الدرجة والتخصص؟ (مثال: بكالوريوس تجارة - محاسبة)',
+ qEduMore:'فيه تعليم تاني؟ اكتب الدرجة، أو «لأ».',
+ qSchool:'الجامعة أو المعهد؟',
+ qEduPeriod:'سنين الدراسة؟ (مثال: 2012 - 2016)',
+ qSkills:'مهاراتك؟ اكتبها مفصولة بفاصلة. (أو «تخطي»)',
+ qLangs:'اللغات ومستواها؟ (مثال: العربية - اللغة الأم، English - جيد جداً)',
+ qProjFirst:'فيه مشروع تحب تضيفه؟ اكتب اسمه، أو «لأ».',
+ qProjMore:'فيه مشروع تاني؟ اكتب اسمه، أو «لأ».',
+ qProjLink:'لينك المشروع؟ (أو «تخطي»)',
+ qProjDetails:'سطرين عن المشروع؟',
+ done:'تمام الفورم اتملا. راجع أي حاجة من تاب «البيانات» وعدّلها براحتك، ولو حابب أحسّن الصياغة أنا جاهز.',
+ improveSum:'حسّن النبذة',improveExp:'حسّن نقاط الخبرة',useSum:'استخدمها كنبذة',
+ saved:'اتحفظ في الفورم.',improving:'بشتغل على ده...',
+ sumHint:'النبذة الجديدة:',expHint:'اتحسّنت نقاط الخبرة. راجعها من تاب «البيانات».',
+ noSum:'مفيش نبذة مكتوبة عشان أحسّنها. اكتب نبذة الأول.',
+ noExp:'مفيش خبرات مكتوبة.',
+ uploadNote:'الملف بيتبعت لمزوّد الخدمة اللي اخترته (Gemini أو Claude) عشان يقراه. باقي بياناتك في المتصفح بس.',
+ reading:'بقرأ الملف...',
+ badType:'نوع الملف مش مدعوم. ارفع PDF أو صورة PNG/JPG/WEBP.',
+ tooBig:'الملف كبير. الحد ٤ ميجا. صغّر الصورة أو ارفع PDF.',
+ badFile:'مش عارف أقرا الملف. جرّب ملف تاني أو صورة أوضح.',
+ parseFail:'قرأت الملف لكن مش عارف أطلّع منه بيانات منظمة. جرّب صورة أوضح أو PDF نصي.',
+ found:'لقيت ده في سيرتك:',fill:'املأ الفورم بيها',cancel:'إلغاء',
+ filled:'تم الملء كمسودة قابلة للتعديل. راجعها من تاب «البيانات».',
+ restartOk:'يلا من الأول. هسألك من جديد، وأي حاجة كتبتها هتتغير.',
+ nothing:'مفيش حاجة أقراها. اكتب إجابة الأول.'},
+en:{tab:'Chat assistant',
+ intro:'Hi I will ask a few short questions, one at a time, and fill the CV with you. Type "skip" on any optional question, and you can edit everything afterwards in the Content tab.',
+ noKey:'Note: no key is saved. The questions and form filling work anyway, but improving the summary and reading an old CV need a key from the AI helper tab.',
+ openAi:'Open the AI helper tab',
+ fromOld:'From my old CV',restart:'Start over',
+ placeholder:'Type your answer...',send:'Send',enterHint:'Enter adds a new line here. Press Send when you are done.',
+ qName:'What is your full name?',
+ qTitle:'Which job title are you targeting or working in now? (e.g. Senior Accountant)',
+ qEmail:'Your email? (type "skip" if you prefer)',
+ qPhone:'Your phone number? (type "skip" if you prefer)',
+ qLocation:'City and country? (e.g. Cairo, Egypt)',
+ qLink:'Do you have LinkedIn or a website? Send the link, or "skip".',
+ qSummary:'Two lines about yourself: how much experience, in what, and what you are looking for? (or "skip")',
+ qExpFirst:'First job: company name? (type "skip" if you have none)',
+ qExpMore:'Any other job? Type the company name, or "no" when done.',
+ qRole:'Your role there?',
+ qPeriod:'Dates? (e.g. 2020 - Present)',
+ qDetails:'Your achievements there, one per line.',
+ qEduFirst:'Education: degree and major? (e.g. BCom in Accounting)',
+ qEduMore:'Any other education? Type the degree, or "no".',
+ qSchool:'University or school?',
+ qEduPeriod:'Years? (e.g. 2012 - 2016)',
+ qSkills:'Your skills, separated by commas. (or "skip")',
+ qLangs:'Languages and level? (e.g. Arabic - Native, English - Fluent)',
+ qProjFirst:'Any project you want to add? Type its name, or "no".',
+ qProjMore:'Another project? Type its name, or "no".',
+ qProjLink:'Project link? (or "skip")',
+ qProjDetails:'Two lines about the project?',
+ done:'Done The form is filled. Review and edit anything in the Content tab, and I can polish the wording if you like.',
+ improveSum:'Improve the summary',improveExp:'Improve the experience bullets',useSum:'Use as summary',
+ saved:'Saved to the form.',improving:'Working on it...',
+ sumHint:'The new summary:',expHint:'Experience bullets improved. Review them in the Content tab.',
+ noSum:'There is no summary to improve yet. Write one first.',
+ noExp:'No experience entries yet.',
+ uploadNote:'The file is sent to the provider you picked (Gemini or Claude) so it can read it. Everything else stays in your browser.',
+ reading:'Reading the file...',
+ badType:'That file type is not supported. Upload a PDF or a PNG/JPG/WEBP image.',
+ tooBig:'The file is too large. The limit is 4 MB. Shrink the image or upload a PDF.',
+ badFile:'I could not read that file. Try another file or a clearer image.',
+ parseFail:'I read the file but could not extract structured data. Try a clearer image or a text PDF.',
+ found:'Found this in your CV:',fill:'Fill the form with it',cancel:'Cancel',
+ filled:'Filled as an editable draft. Review it in the Content tab.',
+ restartOk:'Starting over. I will ask again, and anything you typed will change.',
+ nothing:'Nothing to read. Type an answer first.'}
+};
+var chat={msgs:[],step:'idle',cur:{},pending:null,sum:null};
+try{var _ch=JSON.parse(localStorage.getItem(CKEY)||'null');if(_ch&&_ch.msgs)chat=_ch}catch(e){}
+function ct(){return CH[S.uiLang]}
+function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e){}}
+function chatSay(w,text){chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
+function chatPaint(){
+ var el=$('chatLog');if(!el)return;
+ el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'">'+esc(m.t)+'</div>'}).join('');
+ el.scrollTop=el.scrollHeight;
+ var t=ct();
+ var bx=$('chatExtra');
+ if(bx){
+  var h='';
+  if(chat.pending)h+='<button class="btn primary" data-c="fill">'+t.fill+'</button><button class="btn" data-c="cancelfill">'+t.cancel+'</button>';
+  if(chat.sum)h+='<div class="ok" dir="auto">'+esc(chat.sum)+'</div><button class="btn primary" data-c="usesum">'+t.useSum+'</button><button class="btn" data-c="closesum">'+t.cancel+'</button>';
+  if((chat.step==='done'||chat.canImprove)&&!chat.sum)h+='<button class="btn" data-c="sum">'+t.improveSum+'</button><button class="btn" data-c="exp">'+t.improveExp+'</button>';
+  bx.innerHTML=h;
+ }
+ var hn=$('chatHint');
+ if(hn)hn.textContent=(chat.step==='exp_details'||chat.step==='proj_details')?t.enterHint:'';
+}
+function chatKey(){var c=null;try{c=JSON.parse(localStorage.getItem(AIKEY)||'{}')}catch(e){c={}}return c&&c.key?c:null}
+function chatAi(prompt,part,cb){
+ var c=chatKey(),t=ct();
+ if(!c){cb(null,ct().noKey);return}
+ var prov=c.provider||'gemini',model=c.model||defModel(prov),url,opt;
+ if(prov==='gemini'){
+  url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
+  var parts=[];if(part)parts.push({inline_data:{mime_type:part.mime,data:part.b64}});parts.push({text:prompt});
+  opt={method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify({contents:[{parts:parts}]})};
+ }else{
+  url='https://api.anthropic.com/v1/messages';
+  var content=[];
+  if(part){
+   if(part.mime==='application/pdf')content.push({type:'document',source:{type:'base64',media_type:part.mime,data:part.b64}});
+   else content.push({type:'image',source:{type:'base64',media_type:part.mime,data:part.b64}});
+  }
+  content.push({type:'text',text:prompt});
+  opt={method:'POST',headers:{'Content-Type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:model,max_tokens:2000,messages:[{role:'user',content:content}]})};
+ }
+ fetch(url,opt).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
+  if(!x.ok){var m=(x.j&&x.j.error&&(x.j.error.message||x.j.error.type))||'unknown';cb(null,tr().apiErr+m);return}
+  var out=prov==='gemini'?(((x.j.candidates||[{}])[0].content||{parts:[]}).parts||[]).map(function(p){return p.text||''}).join(''):((x.j.content||[]).map(function(p){return p.text||''}).join(''));
+  cb(String(out||'').trim(),null);
+ }).catch(function(){cb(null,tr().corsErr)});
+}
+var CV_PROMPT='Read this CV file and return ONLY a JSON object, no markdown and no code fences, with exactly this shape:\n'+
+'{"name":"","title":"","email":"","phone":"","location":"","link":"","summary":"","experience":[{"role":"","company":"","period":"","details":""}],"education":[{"degree":"","school":"","period":"","details":""}],"skills":"","languages":[{"name":"","level":""}],"projects":[{"name":"","link":"","details":""}]}\n'+
+'Use an empty string for anything missing. Keep the CV in its own language. In details put one bullet per line, at most four per role. Do not invent anything that is not in the file.';
+function parseJsonBlock(s){
+ var t=String(s||'').replace(/```[a-z]*/gi,'').trim();
+ var i=t.indexOf('{'),j=t.lastIndexOf('}');
+ if(i<0||j<=i)return null;
+ try{var o=JSON.parse(t.slice(i,j+1));return o&&typeof o==='object'?o:null}catch(e){return null}
+}
+function str(v){return typeof v==='string'?v.trim():''}
+function arr(v){return Array.isArray(v)?v:[]}
+function mapCv(d){
+ var o={p:{},summary:'',experience:[],education:[],skills:'',languages:[],projects:[]};
+ o.p.name=str(d.name);o.p.title=str(d.title);o.p.email=str(d.email);o.p.phone=str(d.phone);o.p.location=str(d.location);o.p.link=str(d.link);
+ o.summary=str(d.summary);
+ o.experience=arr(d.experience).map(function(e){return {role:str(e&&e.role),company:str(e&&e.company),period:str(e&&e.period),details:str(e&&e.details)}}).filter(function(e){return e.role||e.company});
+ o.education=arr(d.education).map(function(e){return {degree:str(e&&e.degree),school:str(e&&e.school),period:str(e&&e.period),details:str(e&&e.details)}}).filter(function(e){return e.degree||e.school});
+ o.skills=Array.isArray(d.skills)?d.skills.map(str).filter(Boolean).join(', '):str(d.skills);
+ o.languages=arr(d.languages).map(function(e){return {name:str(e&&e.name),level:str(e&&e.level)}}).filter(function(e){return e.name});
+ o.projects=arr(d.projects).map(function(e){return {name:str(e&&e.name),link:str(e&&e.link),details:str(e&&e.details)}}).filter(function(e){return e.name});
+ return o;
+}
+function cvDigest(d){
+ var t=ct(),l=[];
+ if(d.p.name)l.push('• '+d.p.name+(d.p.title?' - '+d.p.title:''));
+ if(d.experience.length)l.push('• '+tr().experience+': '+d.experience.length);
+ if(d.education.length)l.push('• '+tr().education+': '+d.education.length);
+ if(d.skills)l.push('• '+tr().skills+': '+d.skills.slice(0,80));
+ if(d.languages.length)l.push('• '+tr().languages+': '+d.languages.length);
+ if(d.projects.length)l.push('• '+tr().projects+': '+d.projects.length);
+ return l.join('\n');
+}
+function applyCvDraft(d){
+ ['name','title','email','phone','location','link'].forEach(function(k){if(d.p[k])S.p[k]=d.p[k]});
+ if(d.summary)S.summary=d.summary;
+ if(d.experience.length)S.experience=d.experience;
+ if(d.education.length)S.education=d.education;
+ if(d.skills)S.skills=d.skills;
+ if(d.languages.length)S.languages=d.languages;
+ if(d.projects.length)S.projects=d.projects;
+ chat.pending=null;chat.canImprove=true;chatSave();syncForm();
+}
+function chatUpload(file){
+ var t=ct();if(!file)return;
+ var ok=['application/pdf','image/png','image/jpeg','image/webp'];
+ if(ok.indexOf(file.type)<0){chatSay('bot',t.badType);return}
+ if(file.size>4*1024*1024){chatSay('bot',t.tooBig);return}
+ if(!file.size){chatSay('bot',t.badFile);return}
+ if(!chatKey()){chatSay('bot',t.noKey);return}
+ var fr=new FileReader();
+ fr.onerror=function(){chatSay('bot',t.badFile)};
+ fr.onload=function(){
+  var s=String(fr.result||''),b64=s.slice(s.indexOf(',')+1);
+  if(!b64){chatSay('bot',t.badFile);return}
+  chatSay('bot',t.reading);
+  chatAi(CV_PROMPT,{mime:file.type,b64:b64},function(out,err){
+   if(err){chatSay('bot',err);return}
+   var d=parseJsonBlock(out);
+   if(!d){chatSay('bot',t.parseFail);return}
+   var m=mapCv(d);
+   if(!m.p.name&&!m.experience.length&&!m.education.length&&!m.summary){chatSay('bot',t.parseFail);return}
+   chat.pending=m;chatSay('bot',t.found+'\n'+cvDigest(m));
+  });
+ };
+ fr.readAsDataURL(file);
+}
+function chatImproveSummary(){
+ var t=ct();
+ if(!S.summary.trim()){chatSay('bot',t.noSum);return}
+ if(!chatKey()){chatSay('bot',t.noKey);return}
+ chatSay('bot',t.improving);
+ chatAi('Rewrite this CV summary in '+langName()+'. Keep it truthful, 2 to 3 sentences, professional, and use only facts in the text. Return only the summary.\n\n'+S.summary,null,function(out,err){
+  if(err){chatSay('bot',err);return}
+  if(!out){chatSay('bot',t.parseFail);return}
+  chat.sum=out.replace(/^["']|["']$/g,'');chatSave();chatSay('bot',t.sumHint);chatPaint();
+ });
+}
+function chatImproveExp(){
+ var t=ct();
+ if(!S.experience.length){chatSay('bot',t.noExp);return}
+ if(!chatKey()){chatSay('bot',t.noKey);return}
+ chatSay('bot',t.improving);
+ var data=S.experience.map(function(e,i){return {i:i,role:e.role,company:e.company,details:e.details}});
+ chatAi('Improve the CV bullets below in '+langName()+'. Keep every fact, do not invent anything, keep 2 to 4 bullets each, one per line, start each with a strong verb. Return ONLY JSON: {"items":[{"i":0,"details":"line1\\nline2"}]}.\n\n'+JSON.stringify(data),null,function(out,err){
+  if(err){chatSay('bot',err);return}
+  var d=parseJsonBlock(out);
+  if(!d||!Array.isArray(d.items)){chatSay('bot',t.parseFail);return}
+  var n=0;
+  d.items.forEach(function(it){var i=+it.i;if(i>=0&&i<S.experience.length&&str(it.details)){S.experience[i].details=str(it.details);n++}});
+  if(!n){chatSay('bot',t.parseFail);return}
+  syncForm();chatSay('bot',t.expHint);
+ });
+}
+function chatRestart(){
+ chat.msgs=[];chat.step='name';chat.cur={};chat.pending=null;chat.sum=null;chatSave();
+ chatSay('bot',ct().intro);chatSay('bot',ct().qName);
+}
+function dataSig(o){return JSON.stringify([o.p,o.summary,o.experience,o.education,o.skills,o.languages,o.projects])}
+function formIsExample(){var s=dataSig(S);return s===dataSig(example('ar'))||s===dataSig(example('en'))}
+function chatStart(){
+ if(!chat.msgs.length){
+  if(formIsExample()){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,template:S.template,accent:S.accent,font:S.font,size:S.size});syncForm()}
+  chatSay('bot',ct().intro);
+  if(!chatKey())chatSay('bot',ct().noKey);
+  chat.step='name';chatSave();chatSay('bot',ct().qName);
+ }
+}
+function isSkip(x){return /^(تخطي|تخطى|تخط|skip|-|—)$/i.test(x)}
+function isNo(x){return /^(لأ|لا|no|n|خلص|خلاص|كفاية|done|تم)$/i.test(x)}
+function chatQ(st){
+ var t=ct(),n=S.experience.length,m=S.education.length,p=S.projects.length;
+ switch(st){
+  case 'name':return t.qName;case 'title':return t.qTitle;case 'email':return t.qEmail;case 'phone':return t.qPhone;
+  case 'location':return t.qLocation;case 'link':return t.qLink;case 'summary':return t.qSummary;
+  case 'exp_company':return n?t.qExpMore:t.qExpFirst;
+  case 'exp_role':return t.qRole;case 'exp_period':return t.qPeriod;case 'exp_details':return t.qDetails;
+  case 'edu_degree':return m?t.qEduMore:t.qEduFirst;
+  case 'edu_school':return t.qSchool;case 'edu_period':return t.qEduPeriod;
+  case 'skills':return t.qSkills;case 'langs':return t.qLangs;
+  case 'proj_name':return p?t.qProjMore:t.qProjFirst;
+  case 'proj_link':return t.qProjLink;case 'proj_details':return t.qProjDetails;
+ }
+ return '';
+}
+function parseLangs(x){
+ return x.split(/[,،\n]/).map(function(s){return s.trim()}).filter(Boolean).map(function(s){
+  var m=s.split(/\s*[-–:]\s*/);
+  return {name:(m[0]||'').trim(),level:(m[1]||'').trim()};
+ }).filter(function(l){return l.name});
+}
+function chatAnswer(raw){
+ var text=String(raw||'').trim();if(!text){return}
+ var t=ct(),skip=isSkip(text),no=isNo(text),st=chat.step,changed=false;
+ chatSay('me',text);
+ if(st==='name'){if(!skip)S.p.name=text;chat.step='title'}
+ else if(st==='title'){if(!skip)S.p.title=text;chat.step='email'}
+ else if(st==='email'){if(!skip)S.p.email=text;chat.step='phone'}
+ else if(st==='phone'){if(!skip)S.p.phone=text;chat.step='location'}
+ else if(st==='location'){if(!skip)S.p.location=text;chat.step='link'}
+ else if(st==='link'){if(!skip)S.p.link=text;chat.step='summary'}
+ else if(st==='summary'){if(!skip)S.summary=text;chat.step='exp_company'}
+ else if(st==='exp_company'){
+  if(skip||no){chat.step='edu_degree'}
+  else{chat.cur={role:'',company:text,period:'',details:''};chat.step='exp_role'}
+ }
+ else if(st==='exp_role'){chat.cur.role=skip?'':text;chat.step='exp_period'}
+ else if(st==='exp_period'){chat.cur.period=skip?'':text;chat.step='exp_details'}
+ else if(st==='exp_details'){
+  chat.cur.details=skip?'':text;S.experience.push(chat.cur);chat.cur={};chat.step='exp_company';
+ }
+ else if(st==='edu_degree'){
+  if(skip||no){chat.step='skills'}
+  else{chat.cur={degree:text,school:'',period:'',details:''};chat.step='edu_school'}
+ }
+ else if(st==='edu_school'){chat.cur.school=skip?'':text;chat.step='edu_period'}
+ else if(st==='edu_period'){chat.cur.period=skip?'':text;S.education.push(chat.cur);chat.cur={};chat.step='skills'}
+ else if(st==='skills'){if(!skip)S.skills=text;chat.step='langs'}
+ else if(st==='langs'){if(!skip)S.languages=parseLangs(text);chat.step='proj_name'}
+ else if(st==='proj_name'){
+  if(skip||no){chat.step='done'}
+  else{chat.cur={name:text,link:'',details:''};chat.step='proj_link'}
+ }
+ else if(st==='proj_link'){chat.cur.link=skip?'':text;chat.step='proj_details'}
+ else if(st==='proj_details'){chat.cur.details=skip?'':text;S.projects.push(chat.cur);chat.cur={};chat.step='proj_name'}
+ else {chatSay('bot',t.done);return}
+ changed=true;chatSave();
+ if(changed)syncForm();
+ if(chat.step==='done'){chat.canImprove=true;chatSay('bot',t.done)}
+ else chatSay('bot',chatQ(chat.step));
+}
+function buildChat(){
+ var t=ct(),h='';
+ if(!chatKey())h+='<div class="note">'+t.noKey+' <button class="btn small" data-c="goai">'+t.openAi+'</button></div>';
+ h+='<div class="chat-actions"><label class="btn small" for="cvUp">'+t.fromOld+'</label><input type="file" id="cvUp" accept="application/pdf,image/png,image/jpeg,image/webp" hidden><button class="btn small" data-c="restart">'+t.restart+'</button></div>';
+ h+='<div class="hint">'+t.uploadNote+'</div>';
+ h+='<div class="chat-log" id="chatLog"></div><div id="chatExtra" class="chat-extra"></div>';
+ h+='<div class="chat-bar"><textarea id="chatIn" dir="auto" placeholder="'+esc(t.placeholder)+'"></textarea><button class="btn primary" data-c="send">'+t.send+'</button></div><div class="hint" id="chatHint"></div>';
+ var pane=$('paneChat');pane.innerHTML=h;
+ var inp=$('chatIn'),up=$('cvUp');
+ inp.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'||e.shiftKey)return;
+  if(chat.step==='exp_details'||chat.step==='proj_details')return;
+  e.preventDefault();var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);
+ });
+ up.addEventListener('change',function(){var f=up.files&&up.files[0];up.value='';chatUpload(f)});
+ pane.addEventListener('click',function(e){
+  var b=e.target.closest('[data-c]');if(!b)return;var a=b.getAttribute('data-c');
+  if(a==='send'){var v=inp.value;inp.value='';if(v.trim())chatAnswer(v);else chatSay('bot',t.nothing)}
+  else if(a==='restart'){chatRestart()}
+  else if(a==='goai'){tab='ai';applyUi()}
+  else if(a==='fill'){applyCvDraft(chat.pending);chatSay('bot',t.filled)}
+  else if(a==='cancelfill'){chat.pending=null;chatSave();chatPaint()}
+  else if(a==='sum'){chatImproveSummary()}
+  else if(a==='exp'){chatImproveExp()}
+  else if(a==='usesum'){S.summary=chat.sum;chat.sum=null;chatSave();syncForm();chatSay('bot',t.saved)}
+  else if(a==='closesum'){chat.sum=null;chatSave();chatPaint()}
+ });
+ chatPaint();chatStart();
+}
+function syncForm(){buildEdit();render()}
+
 /* ---------- events ---------- */
 function setPath(path,v){var k=path.split('.'),o=S;for(var i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v}
 function blankEntry(sec){return {experience:{role:'',company:'',period:'',details:''},education:{degree:'',school:'',period:'',details:''},languages:{name:'',level:''},projects:{name:'',link:'',details:''}}[sec]}
-function rebuild(){buildEdit();buildDesign();buildAi();applyUi()}
+function rebuild(){buildEdit();buildDesign();buildAi();buildChat();applyUi()}
 function applyUi(){
  var t=tr(),rtl=S.uiLang==='ar';
  document.documentElement.lang=S.uiLang;document.documentElement.dir=rtl?'rtl':'ltr';
@@ -246,7 +585,7 @@ document.addEventListener('click',function(e){
   case 'bExp':var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});var a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='cv-data.json';document.body.appendChild(a2);a2.click();a2.remove();break;
   case 'bImp':$('fileIn').click();break;
   case 'bEx':if(confirm(t.confirmReset)){S=example(S.cvLang);autoFont();rebuild();render()}break;
-  case 'bReset':if(confirm(t.confirmReset)){var u=S.uiLang;S=blank();S.uiLang=u;localStorage.removeItem(KEY);rebuild();render()}break;
+  case 'bReset':if(confirm(t.confirmReset)){var u=S.uiLang;S=blank();S.uiLang=u;localStorage.removeItem(KEY);localStorage.removeItem(CKEY);chat={msgs:[],step:'idle',cur:{},pending:null,sum:null};rebuild();render()}break;
   case 'aiClear':localStorage.removeItem(AIKEY);buildAi();break;
   case 'aiImp':var tx=$('aiText').value.trim();if(tx)callAi('Improve this CV text. Keep the same language ('+langName()+'), keep it truthful, concise and professional, and do not invent facts. Return only the improved text.\n\n'+tx);break;
   case 'aiSum':callAi('Write a 2 to 3 sentence professional CV summary in '+langName()+' from this CV data. Use only facts in the data. Return only the summary.\n\n'+cvText());break;
