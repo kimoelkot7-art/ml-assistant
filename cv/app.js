@@ -911,6 +911,8 @@ function toSmart(){
 }
 
 function buildChat(){
+ var started=chat.msgs.some(function(m){return m.w==='me'}),hasKey=!!chatKey();
+ if(!started&&chat.msgs.length&&(chat.mode==='smart')!==hasKey){chat.msgs=[];chatBegin()}
  var t=ct(),h='';
  if(!chatKey())h+='<div class="note">'+t.noKey+' <button class="btn small" data-c="goai">'+t.openAi+'</button></div>';
  h+='<div class="chat-actions"><label class="btn small" for="cvUp">'+t.fromOld+'</label><input type="file" id="cvUp" accept="application/pdf,image/png,image/jpeg,image/webp" hidden><button class="btn small" data-c="restart">'+t.restart+'</button>'+(chat.mode==='smart'?'<button class="btn small" data-c="toguided">'+t.toGuided+'</button>':'<button class="btn small" data-c="tosmart">'+t.toSmart+'</button>')+'</div>';
@@ -945,12 +947,7 @@ function buildChat(){
  };
  chatPaint();chatStart();
 }
-function chatEnter(){
- var started=chat.msgs.some(function(m){return m.w==='me'}),hasKey=!!chatKey();
- if(!started&&(!chat.msgs.length||(chat.mode==='smart')!==hasKey)){chat.msgs=[];chatBegin()}
- if(!chat.mode)chat.mode=hasKey?'smart':'guided';
- buildChat();
-}
+function chatEnter(){buildChat()}
 function syncForm(){buildEdit();render()}
 
 /* ---------- events ---------- */
