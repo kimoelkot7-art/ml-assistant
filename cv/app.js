@@ -143,7 +143,7 @@ function tlSnap(){
  return JSON.parse(JSON.stringify({p:S.p,summary:S.summary,experience:S.experience,education:S.education,skills:S.skills,languages:S.languages,projects:S.projects}));
 }
 function tlLoad(o){S.p=o.p;S.summary=o.summary;S.experience=o.experience;S.education=o.education;S.skills=o.skills;S.languages=o.languages;S.projects=o.projects}
-function tlRefresh(){autoFont();buildEdit();buildDesign();render()}
+function tlRefresh(){autoFont();rebuild();render()}
 function tlTexts(){
  var ar=S.uiLang==='ar';
  return ar?{h:'ترجمة السيرة',busy:'بترجم السيرة… ممكن تاخد لحظات.',noKey:'الترجمة محتاجة مفتاح الذكاء الاصطناعي. حطه في تاب «مساعد الذكاء الاصطناعي» وارجع جرب تاني. السيرة زي ما هي.',empty:'السيرة فاضية، اكتب بياناتك الأول.',orig:'الأصل',tr:'الترجمة',all:'اقبل الكل',sec:'اقبل القسم',done:'اتطبق ✓',cancel:'إلغاء',close:'قفل',retry:'جرب تاني',fail:'الترجمة مطلعتش سليمة (',failEnd:'). مفيش حاجة اتغيرت في السيرة.',note:'راجع الترجمة. مفيش حاجة بتتغير في السيرة غير لما تقبل. النسخة الأصلية بتتحفظ وتقدر ترجع لها.',
@@ -151,7 +151,8 @@ function tlTexts(){
  :{h:'Translate CV',busy:'Translating your CV… this can take a moment.',noKey:'Translation needs your AI key. Add it in the AI assistant tab and try again. Your CV is unchanged.',empty:'Your CV is empty. Add your details first.',orig:'Original',tr:'Translation',all:'Accept all',sec:'Accept section',done:'Applied ✓',cancel:'Cancel',close:'Close',retry:'Try again',fail:'The translation came back invalid (',failEnd:'). Nothing in your CV changed.',note:'Review the translation. Nothing changes in your CV until you accept. The original is kept and you can switch back.',
   names:{p:'Personal',summary:'Summary',experience:'Experience',education:'Education',skills:'Skills',languages:'Languages',projects:'Projects'}};
 }
-function tlClose(){tlTok++;var o=document.getElementById('tlSheet');if(o)o.remove()}
+var tlUiPrev=null,tlApplied=false;
+function tlClose(){tlTok++;if(tlUiPrev&&!tlApplied){S.uiLang=tlUiPrev;tlUiPrev=null;rebuild();render()}tlUiPrev=null;var o=document.getElementById('tlSheet');if(o)o.remove()}
 function tlShell(){
  var o=document.getElementById('tlSheet');if(o)o.remove();
  var d=document.createElement('div');d.id='tlSheet';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.dir=S.uiLang==='ar'?'rtl':'ltr';
@@ -165,20 +166,22 @@ function tlMsg(text,btns){
  c.querySelector('h3').textContent=T2.h;c.querySelector('p').textContent=text;
  (btns||[{t:T2.close,f:tlClose}]).forEach(function(b){var x=document.createElement('button');x.className='btn'+(b.p?' primary':'');x.textContent=b.t;x.onclick=b.f;c.querySelector('.pdf-act').appendChild(x)});
 }
-function startTranslate(){
+function startTranslate(auto){
  var T2=tlTexts();
- if(!tlHas()){tlMsg(T2.empty);return}
- if(!chatKey()){tlMsg(T2.noKey);return}
+ var say=auto?tlNote:tlMsg;
+ if(!tlHas()){say(T2.empty);return}
+ if(!chatKey()){say(T2.noKey);return}
  var from=S.cvLang,to=from==='ar'?'en':'ar',my=++tlTok;
  var src=tlSrc();
  var A=from==='ar'?'Arabic':'English',B=to==='ar'?'Arabic':'English';
  var prompt='Translate this CV content from '+A+' to '+B+' for a professional CV. Return ONLY one JSON object with exactly the same keys, the same nested structure and the same array lengths as the input. Rules: translate faithfully; never add, drop or infer any fact; keep every number and year exactly (same digits, you may write them with western digits); an empty string stays empty; transliterate person names and company, school and university names into natural '+B+' (for example the Arabic name of a company becomes a natural English company name such as "Al Nour Company", not a literal word-by-word translation); translate job titles, degrees and skills literally and never add a word that is not in the source (no added rank or descriptor such as specialist, senior, manager or representative); keep technical terms, tools and product names as they are; translate current-date words like "now" or "present" ("الآن" is "Present"); keep line breaks inside text fields (one bullet per line); skills stay comma-separated; keep it concise CV style. Do not add commentary.\n\nINPUT JSON:\n'+JSON.stringify(src);
- tlMsg(T2.busy,[{t:T2.cancel,f:tlClose}]);
+ say(T2.busy,[{t:T2.cancel,f:function(){tlTok++;if(auto)tlNoteHide();else tlClose()}}]);
  chatAi(prompt,null,function(out,err){
   if(my!==tlTok)return;
-  if(err){tlMsg(err,[{t:T2.retry,p:1,f:startTranslate},{t:T2.close,f:tlClose}]);return}
+  if(err){say(err,[{t:T2.retry,p:1,f:function(){startTranslate(auto)}},{t:T2.close,f:auto?tlNoteHide:tlClose}]);return}
   var v=tlCheck(src,tlParse(out),to);
-  if(!v.ok){tlMsg(T2.fail+v.why+T2.failEnd,[{t:T2.retry,p:1,f:startTranslate},{t:T2.close,f:tlClose}]);return}
+  if(!v.ok){say(T2.fail+v.why+T2.failEnd,[{t:T2.retry,p:1,f:function(){startTranslate(auto)}},{t:T2.close,f:auto?tlNoteHide:tlClose}]);return}
+  if(auto){tlApplyAll(v.res,from,to);return}
   tlReview(src,v.res,from,to);
  },{json:true,max:8000});
 }
@@ -189,7 +192,7 @@ function tlReview(src,res,from,to){
  var box=c.querySelector('.tl-secs');
  function ensureSaved(){if(saved)return;saved=true;S.alt=S.alt||{};S.alt[from]=tlSnap()}
  function apply(sec){
-  if(applied[sec])return;ensureSaved();applied[sec]=1;
+  if(applied[sec])return;ensureSaved();applied[sec]=1;tlApplied=true;
   if(sec==='p'){for(var f in res.p)S.p[f]=res.p[f]}
   else if(sec==='summary'||sec==='skills')S[sec]=res[sec];
   else S[sec]=S[sec].map(function(e,i){return Object.assign({},e,res[sec][i])});
@@ -212,6 +215,40 @@ function tlReview(src,res,from,to){
  c.querySelector('[data-x]').onclick=tlClose;
 }
 function tlFill(el,txt,rtl){el.innerHTML=String(txt).split('\n').map(function(l){return l.trim()?(/[A-Za-z\u0600-\u06ff]/.test(l)?'<div dir="auto">'+esc(l)+'</div>':'<div dir="ltr" style="text-align:'+(rtl?'right':'left')+'">'+esc(l)+'</div>'):'<div class="tl-gap"></div>'}).join('')}
+
+function langToggle(){
+ var target=S.cvLang==='ar'?'en':'ar';tlNoteHide();tlTok++;
+ if(!tlHas()){S.uiLang=target;S.cvLang=target;autoFont();rebuild();render();return}
+ if(target==='ar'&&S.alt&&S.alt.ar){tlRestore();S.uiLang='ar';rebuild();render();return}
+ S.uiLang=target;rebuild();render();
+ startTranslate(true);
+}
+
+function tlNoteHide(){var n=document.getElementById('tlNote');if(n)n.remove()}
+function tlNote(text,btns){
+ tlNoteHide();var n=document.createElement('div');n.id='tlNote';n.className='tl-note';n.setAttribute('role','status');
+ var sp=document.createElement('span');sp.textContent=text;sp.className='tl-nt';n.appendChild(sp);
+ (btns||[{t:'×',f:tlNoteHide}]).forEach(function(b){var x=document.createElement('button');x.className='btn small'+(b.p?' primary':'');x.textContent=b.t;x.onclick=b.f;n.appendChild(x)});
+ var h=document.querySelector('.topbar');h.parentNode.insertBefore(n,h.nextSibling);
+}
+function tlApplyAll(res,from,to){
+ S.alt=S.alt||{};S.alt[from]=tlSnap();
+ S.p.name=res.p.name;S.p.title=res.p.title;S.p.location=res.p.location;S.summary=res.summary;S.skills=res.skills;
+ ['experience','education','languages','projects'].forEach(function(k){S[k]=S[k].map(function(e,i){return Object.assign({},e,res[k][i])})});
+ S.cvLang=to;tlRefresh();
+ var ar=S.uiLang==='ar';
+ tlNote(to==='en'?'The CV was translated to English. Your Arabic version is saved.':(ar?'اتترجمت السيرة للعربي. نسختك الإنجليزية متحفوظة.':'The CV was translated to Arabic. Your English version is saved.'),
+  [{t:to==='en'?'رجّع العربي':'Back to English',f:function(){tlBack(from)}},{t:to==='en'?'شوف الأصل':'View original',f:function(){tlOrig(from)}},{t:'×',f:tlNoteHide}]);
+}
+function tlBack(lang){tlNoteHide();tlRestore();S.uiLang=S.cvLang;rebuild();render()}
+function tlOrig(lang){
+ var d=S.alt&&S.alt[lang];if(!d)return;var c=tlShell(),T2=tlTexts();
+ c.innerHTML='<h3></h3><div class="tl-secs"></div><div class="pdf-act"><button class="btn primary" data-x></button></div>';
+ c.querySelector('h3').textContent=(lang==='ar'?'النسخة الأصلية':'Original version');
+ var box=c.querySelector('.tl-secs');
+ TLSEC.forEach(function(sec){var a=tlText(sec,d);if(!a)return;var w=document.createElement('div');w.className='tl-sec';w.innerHTML='<div class="tl-hd"><b></b></div><div class="tl-tx"></div>';w.querySelector('b').textContent=T2.names[sec];tlFill(w.querySelector('.tl-tx'),a,lang==='ar');box.appendChild(w)});
+ c.querySelector('[data-x]').textContent=T2.close;c.querySelector('[data-x]').onclick=tlClose;
+}
 function tlRestore(){
  var o=S.cvLang==='ar'?'en':'ar';if(!S.alt||!S.alt[o])return;
  var back=S.alt[o],cur=tlSnap();delete S.alt[o];S.alt[S.cvLang]=cur;tlLoad(back);S.cvLang=o;tlRefresh();
@@ -308,8 +345,7 @@ function buildEdit(){
 }
 function buildDesign(){
  var t=tr(),h='<div class="note">'+t.atsNote+'</div><div class="note">'+t.pdfNote+'</div>';
- h+='<label>'+t.cvLang+'</label><div class="seg"><button class="btn'+(S.cvLang==='ar'?' on':'')+'" data-cl="ar">العربية</button><button class="btn'+(S.cvLang==='en'?' on':'')+'" data-cl="en">English</button></div>';
- h+=tlUi();
+
  h+='<label>'+t.template+'</label><div class="seg">'+[['classic',t.tClassic],['modern',t.tModern],['compact',t.tCompact]].map(function(x){return '<button class="btn'+(S.template===x[0]?' on':'')+'" data-tpl="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
  h+='<label>'+t.accent+'</label><div class="sw">'+COLORS.map(function(c){return '<button style="background:'+c+'" class="'+(S.accent===c?'on':'')+'" data-col="'+c+'" aria-label="'+c+'"></button>'}).join('')+'</div><input type="color" id="colIn" value="'+S.accent+'">';
  h+='<label>'+t.font+'</label><select id="fontSel">'+Object.keys(FONTS).map(function(f){return '<option'+(S.font===f?' selected':'')+'>'+f+'</option>'}).join('')+'</select>';
@@ -1126,7 +1162,7 @@ function applyUi(){
  var t=tr(),rtl=S.uiLang==='ar';
  document.documentElement.lang=S.uiLang;document.documentElement.dir=rtl?'rtl':'ltr';
  document.querySelectorAll('[data-i]').forEach(function(n){n.textContent=t[n.getAttribute('data-i')]});
- $('uiLang').textContent=t.uiLangBtn;
+ $('uiLang').textContent=S.cvLang==='ar'?'English':'العربية';
  document.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-pane')!==tab});
  document.querySelectorAll('#tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===tab)});
  document.body.classList.toggle('show-preview',tab==='preview');
@@ -1159,7 +1195,7 @@ document.addEventListener('click',function(e){
  if(b.dataset.tpl){S.template=b.dataset.tpl;buildDesign();render();return}
  if(b.dataset.col){S.accent=b.dataset.col;buildDesign();render();return}
  switch(b.id){
-  case 'uiLang':S.uiLang=S.uiLang==='ar'?'en':'ar';rebuild();render();break;
+  case 'uiLang':langToggle();break;
   case 'btnPdf':startPdf();break;
   case 'bExp':var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});var a2=document.createElement('a');a2.href=URL.createObjectURL(blob);a2.download='cv-data.json';document.body.appendChild(a2);a2.click();a2.remove();break;
   case 'bImp':$('fileIn').click();break;

@@ -166,3 +166,7 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .tl-box{margin:10px 0}
 @media print{#tlSheet{display:none!important}}
 #tlSheet .tl-card{background:#fff;border-radius:14px;padding:16px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+
+.tl-note{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px;background:#eef5ff;border-bottom:1px solid #c9dcf5;font-size:14px;line-height:1.6}
+.tl-note .tl-nt{flex:1 1 200px}
+@media print{.tl-note{display:none!important}}
