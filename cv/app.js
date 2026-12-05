@@ -300,7 +300,7 @@ function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e)
 function chatSay(w,text){chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
 function chatPaint(){
  var el=$('chatLog');if(!el)return;
- el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'">'+esc(m.t)+'</div>'}).join('');
+ el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'" dir="auto">'+esc(m.t)+'</div>'}).join('');
  el.scrollTop=el.scrollHeight;
  var t=ct();
  var bx=$('chatExtra');
