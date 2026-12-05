@@ -473,7 +473,7 @@ function chatAi(prompt,part,cb,o){
  }
  var ms=o.json?20000:30000;
  function once(m,cb2){var r=build(m);aiPost(r.url,r.opt,c.key,cb2,ms)}
- function transient(e){if(!e)return false;if(e.keyErr)return false;if(e.netErr)return true;var st=(e.res&&e.res.status)||0;return st===429||st>=500||!!e.empty}
+ function transient(e){if(!e)return false;if(e.keyErr)return false;if(e.netErr)return true;var st=(e.res&&e.res.status)||0;return st===429||st===404||st>=500||!!e.empty}
  chat.keyIssue=false;
  function done(err,out,note){
   if(err){
@@ -750,10 +750,13 @@ var SMART_SYS='You are a friendly CV-writing assistant chatting with the owner o
 '- For name,title,email,phone,location,link,summary,skills: orig and val are strings. For skills give only the skills the user mentioned, comma separated.\n'+
 '- experience: orig and val are objects with role, company, period, details (one bullet per line). education: degree, school, period, details. language: name, level. project: name, link, details.\n'+
 '- i is the index of an existing entry from the CV snapshot to change, or null to add a new entry.\n'+
-'- orig is EXACTLY what the user typed for that piece (uncorrected). val is the corrected version: fix Arabic and English spelling, transposed or garbled letters, typos and spacing, then polish the wording for a CV (short bullets that start with an action verb). Keep the same facts.\n'+
+'- orig is copied word for word from the user message, including its typos and wrong digits. Never leave orig empty when the user typed something for that piece. val is the corrected version: fix Arabic and English spelling, transposed or garbled letters, typos and spacing, then polish the wording for a CV (short bullets that start with an action verb). Keep the same facts.\n'+
+'- details must contain only achievements or duties the user described, one short bullet per line, no leading dashes, and no commentary about corrections or about what you did. role must be a job title the user stated; if he did not state a title, leave role empty and ask for it in question. Do not add words that change the meaning or add claims.\n'+
+'- For an email address or link, never change it; if the domain looks misspelled, keep it as typed and ask him to confirm in question.\n'+
 '- NEVER invent facts, employers, job titles, dates, numbers, skills or achievements the user did not state. If something is missing or too vague, leave it out and ask for it in "question" (for example a vague job needs company, dates and what they did).\n'+
 '- Put every fact in the right section: studying goes to education, jobs to experience, side work to project.\n'+
 '- Dates: write periods as "YYYY - YYYY" or "YYYY - Present" (in Arabic CVs "YYYY - الآن"). Fix a date only when the typo is obvious (a letter typed in place of a digit, Arabic digits). Never change a real year silently. Check chronology against today: end before start, future years, overlapping jobs, studies that end before they start, work before the age of 16 if a birth year is known. If a date is ambiguous or impossible, keep what the user typed and ask in "question". If the user states a birth year, put it in birth_year.\n'+
+'- reply is one or two short sentences. Never put the follow-up question inside reply; put it only in question.\n'+
 '- If the message is a question or small talk, return no updates and answer in "reply".\n'+
 '- Write the CV text itself in the CV language given below.';
 function smartSend(text,redo){
@@ -781,6 +784,7 @@ function smartSend(text,redo){
   chatSave();chatSay('bot',msg||t.defReply);
  },{json:true,max:3000});
 }
+function cleanField(f,v){if(f!=='details')return v;return v.split(/\r?\n/).map(function(l){return l.replace(/^\s*[-\u2022*\u2013\u2014]+\s*/,'').trim()}).filter(Boolean).join('\n')}
 function sanitizeSmart(d){
  if(!d||typeof d!=='object'||Array.isArray(d))return null;
  if(d.reply!=null&&typeof d.reply!=='string')return null;
@@ -796,7 +800,7 @@ function sanitizeSmart(d){
   var vo=(u.val&&typeof u.val==='object'&&!Array.isArray(u.val))?u.val:null,oo=(u.orig&&typeof u.orig==='object'&&!Array.isArray(u.orig))?u.orig:{};
   if(!vo)return;
   var val={},orig={},any=false;
-  F.forEach(function(f){val[f]=str(vo[f]).slice(0,1500);orig[f]=str(oo[f]).slice(0,1500);if(val[f])any=true});
+  F.forEach(function(f){val[f]=cleanField(f,str(vo[f]).slice(0,1500));orig[f]=str(oo[f]).slice(0,1500);if(val[f])any=true});
   if(!any)return;
   var arr_=S[secOf(k)],i=(typeof u.i==='number'&&u.i%1===0&&u.i>=0&&u.i<arr_.length)?u.i:null;
   if(i===null){
