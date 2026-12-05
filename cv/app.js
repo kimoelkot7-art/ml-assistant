@@ -124,6 +124,7 @@ function tlCheck(src,out,to){
    res[k].push(r);
   }
  }
+ var rl=tlLangOf(res);if(rl&&rl!==to)return fail('language');
  return {ok:true,res:res};
 }
 function tlParse(t){
@@ -216,13 +217,25 @@ function tlReview(src,res,from,to){
 }
 function tlFill(el,txt,rtl){el.innerHTML=String(txt).split('\n').map(function(l){return l.trim()?(/[A-Za-z\u0600-\u06ff]/.test(l)?'<div dir="auto">'+esc(l)+'</div>':'<div dir="ltr" style="text-align:'+(rtl?'right':'left')+'">'+esc(l)+'</div>'):'<div class="tl-gap"></div>'}).join('')}
 
+function tlStr(d){
+ var o=[];function add(x){if(typeof x==='string')o.push(x)}
+ if(!d)return '';
+ if(d.p){add(d.p.name);add(d.p.title);add(d.p.location)}
+ add(d.summary);add(d.skills);
+ ['experience','education','languages','projects'].forEach(function(k){(d[k]||[]).forEach(function(e){for(var f in e){if(f!=='link'&&f!=='period')add(e[f])}})});
+ return o.join(' ');
+}
+function tlLangOf(d){var t=tlStr(d),a=(t.match(/[\u0600-\u06ff]/g)||[]).length,l=(t.match(/[A-Za-z]/g)||[]).length;if(!a&&!l)return null;return a>=l?'ar':'en'}
+function tlHasAlt(o){var d=S.alt&&S.alt[o];if(!d)return false;var l=tlLangOf(d);return !l||l===o}
+function tlSync(){
+ var c=tlLangOf(S);if(c&&c!==S.cvLang){S.cvLang=c;autoFont();return true}return false;
+}
 function langToggle(){
- var target=S.cvLang==='ar'?'en':'ar';tlNoteHide();tlTok++;
- if(S.cvLang==='ar'&&S.uiLang==='en'){S.uiLang='ar';rebuild();render();return}
- if(!tlHas()){S.uiLang=target;S.cvLang=target;autoFont();rebuild();render();return}
- if(target==='ar'&&S.alt&&S.alt.ar){tlRestore();S.uiLang='ar';rebuild();render();return}
- S.uiLang=target;rebuild();render();
- startTranslate(true);
+ tlNoteHide();tlTok++;tlSync();
+ var target=S.cvLang==='ar'?'en':'ar';
+ if(!tlHas()){S.cvLang=target;autoFont();rebuild();render();return}
+ if(target==='ar'&&tlHasAlt('ar')){tlRestore();return}
+ rebuild();startTranslate(true);
 }
 
 function tlNoteHide(){var n=document.getElementById('tlNote');if(n)n.remove()}
@@ -238,10 +251,10 @@ function tlApplyAll(res,from,to){
  ['experience','education','languages','projects'].forEach(function(k){S[k]=S[k].map(function(e,i){return Object.assign({},e,res[k][i])})});
  S.cvLang=to;tlRefresh();
  var ar=S.uiLang==='ar';
- tlNote(to==='en'?'The CV was translated to English. Your Arabic version is saved.':(ar?'اتترجمت السيرة للعربي. نسختك الإنجليزية متحفوظة.':'The CV was translated to Arabic. Your English version is saved.'),
-  [{t:to==='en'?'رجّع العربي':'Back to English',f:function(){tlBack(from)}},{t:to==='en'?'شوف الأصل':'View original',f:function(){tlOrig(from)}},{t:'×',f:tlNoteHide}]);
+ tlNote(to==='en'?(ar?'اتترجمت السيرة للإنجليزي. نسختك العربية محفوظة.':'The CV was translated to English. Your Arabic version is saved.'):(ar?'اتترجمت السيرة للعربي. نسختك الإنجليزية محفوظة.':'The CV was translated to Arabic. Your English version is saved.'),
+  [{t:to==='en'?(ar?'رجّع العربي':'Back to Arabic'):(ar?'رجّع الإنجليزي':'Back to English'),f:function(){tlBack(from)}},{t:ar?'شوف الأصل':'View original',f:function(){tlOrig(from)}},{t:'×',f:tlNoteHide}]);
 }
-function tlBack(lang){tlNoteHide();tlRestore();S.uiLang=S.cvLang;rebuild();render()}
+function tlBack(lang){langToggle()}
 function tlOrig(lang){
  var d=S.alt&&S.alt[lang];if(!d)return;var c=tlShell(),T2=tlTexts();
  c.innerHTML='<h3></h3><div class="tl-secs"></div><div class="pdf-act"><button class="btn primary" data-x></button></div>';
@@ -1163,7 +1176,7 @@ function applyUi(){
  var t=tr(),rtl=S.uiLang==='ar';
  document.documentElement.lang=S.uiLang;document.documentElement.dir=rtl?'rtl':'ltr';
  document.querySelectorAll('[data-i]').forEach(function(n){n.textContent=t[n.getAttribute('data-i')]});
- $('uiLang').textContent=(S.cvLang==='ar'&&S.uiLang==='ar')?'English':'العربية';
+ $('uiLang').textContent=S.cvLang==='ar'?'English':'عربي';
  document.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-pane')!==tab});
  document.querySelectorAll('#tabs button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===tab)});
  document.body.classList.toggle('show-preview',tab==='preview');
@@ -1216,7 +1229,9 @@ if(q.get('cl')){S.cvLang=q.get('cl')==='en'?'en':'ar';autoFont()}
 if(q.get('tpl'))S.template=q.get('tpl');
 if(q.get('ui'))S.uiLang=q.get('ui');
 if(q.get('tab'))tab=q.get('tab');
+var tlFixed=tlSync();
 rebuild();render();
+if(tlFixed)tlNote(S.uiLang==='ar'?'عدّلت لغة السيرة لتطابق المحتوى.':'CV language was adjusted to match its content.',[{t:'×',f:tlNoteHide}]);
 
 /* ===== PDF hint sheet ===== */
 function startPdf(){
