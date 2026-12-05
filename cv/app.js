@@ -88,6 +88,145 @@ function example(lang){
  languages:ar?[{name:'العربية',level:'اللغة الأم'},{name:'English',level:'جيد جداً'}]:[{name:'Arabic',level:'Native'},{name:'English',level:'Fluent'}],
  projects:ar?[{name:'أتمتة تقرير المصروفات',link:'',details:'قالب Excel يوفر ١٠ ساعات شهرياً'}]:[{name:'Expense report automation',link:'',details:'Excel template that saves 10 hours a month'}]};
 }
+/* ===== translate CV content ===== */
+var TLF={experience:['role','company','period','details'],education:['degree','school','period','details'],languages:['name','level'],projects:['name','details']};
+var TLSEC=['p','summary','experience','education','skills','languages','projects'];
+var tlTok=0;
+function tlHas(){return !!(S.p.name||S.p.title||S.summary||S.skills||S.experience.length||S.education.length||S.languages.length||S.projects.length)}
+function tlSrc(){
+ var o={p:{name:S.p.name||'',title:S.p.title||'',location:S.p.location||''},summary:S.summary||'',skills:S.skills||''};
+ Object.keys(TLF).forEach(function(k){o[k]=S[k].map(function(e){var r={};TLF[k].forEach(function(f){r[f]=e[f]||''});return r})});
+ return o;
+}
+function tlDg(x){return (String(x||'').replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-1632}).replace(/[\u06f0-\u06f9]/g,function(c){return c.charCodeAt(0)-1776}).match(/\d+/g)||[]).join(',')}
+function tlCheck(src,out){
+ function fail(w){return {ok:false,why:w}}
+ if(!out||typeof out!=='object')return fail('shape');
+ var res={p:{},summary:'',skills:''};
+ function pair(a,b,path){
+  if(typeof b!=='string')return 'type '+path;
+  if(!a&&b.trim())return 'added '+path;
+  if(tlDg(a)!==tlDg(b))return 'digits '+path;
+  return '';
+ }
+ var e;
+ if(!out.p||typeof out.p!=='object')return fail('p');
+ for(var f in src.p){e=pair(src.p[f],out.p[f],'p.'+f);if(e)return fail(e);res.p[f]=out.p[f].trim()}
+ e=pair(src.summary,out.summary,'summary');if(e)return fail(e);res.summary=out.summary.trim();
+ e=pair(src.skills,out.skills,'skills');if(e)return fail(e);res.skills=out.skills.trim();
+ for(var k in TLF){
+  if(!Array.isArray(out[k])||out[k].length!==src[k].length)return fail('len '+k);
+  res[k]=[];
+  for(var i=0;i<src[k].length;i++){
+   var r={};
+   for(var j=0;j<TLF[k].length;j++){var fl=TLF[k][j];if(!out[k][i]||typeof out[k][i]!=='object')return fail('item '+k);e=pair(src[k][i][fl],out[k][i][fl],k+'.'+i+'.'+fl);if(e)return fail(e);r[fl]=out[k][i][fl].trim()}
+   res[k].push(r);
+  }
+ }
+ return {ok:true,res:res};
+}
+function tlParse(t){
+ t=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+ try{return JSON.parse(t)}catch(e){}
+ var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>-1&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+ return null;
+}
+function tlText(sec,d){
+ var out=[];
+ function ln(a){a=a.filter(function(x){return x&&String(x).trim()});return a.join('\n')}
+ if(sec==='p')return ln([d.p.name,d.p.title,d.p.location]);
+ if(sec==='summary'||sec==='skills')return d[sec]||'';
+ return (d[sec]||[]).map(function(e){return ln(TLF[sec].map(function(f){return e[f]}))}).join('\n\n');
+}
+function tlSnap(){
+ return JSON.parse(JSON.stringify({p:S.p,summary:S.summary,experience:S.experience,education:S.education,skills:S.skills,languages:S.languages,projects:S.projects}));
+}
+function tlLoad(o){S.p=o.p;S.summary=o.summary;S.experience=o.experience;S.education=o.education;S.skills=o.skills;S.languages=o.languages;S.projects=o.projects}
+function tlRefresh(){autoFont();buildEdit();buildDesign();render()}
+function tlTexts(){
+ var ar=S.uiLang==='ar';
+ return ar?{h:'ترجمة السيرة',busy:'بترجم السيرة… ممكن تاخد لحظات.',noKey:'الترجمة محتاجة مفتاح الذكاء الاصطناعي. حطه في تاب «مساعد الذكاء الاصطناعي» وارجع جرب تاني. السيرة زي ما هي.',empty:'السيرة فاضية، اكتب بياناتك الأول.',orig:'الأصل',tr:'الترجمة',all:'اقبل الكل',sec:'اقبل القسم',done:'اتطبق ✓',cancel:'إلغاء',close:'قفل',retry:'جرب تاني',fail:'الترجمة مطلعتش سليمة (',failEnd:'). مفيش حاجة اتغيرت في السيرة.',note:'راجع الترجمة. مفيش حاجة بتتغير في السيرة غير لما تقبل. النسخة الأصلية بتتحفظ وتقدر ترجع لها.',
+  names:{p:'البيانات الشخصية',summary:'النبذة',experience:'الخبرات',education:'التعليم',skills:'المهارات',languages:'اللغات',projects:'المشاريع'}}
+ :{h:'Translate CV',busy:'Translating your CV… this can take a moment.',noKey:'Translation needs your AI key. Add it in the AI assistant tab and try again. Your CV is unchanged.',empty:'Your CV is empty. Add your details first.',orig:'Original',tr:'Translation',all:'Accept all',sec:'Accept section',done:'Applied ✓',cancel:'Cancel',close:'Close',retry:'Try again',fail:'The translation came back invalid (',failEnd:'). Nothing in your CV changed.',note:'Review the translation. Nothing changes in your CV until you accept. The original is kept and you can switch back.',
+  names:{p:'Personal',summary:'Summary',experience:'Experience',education:'Education',skills:'Skills',languages:'Languages',projects:'Projects'}};
+}
+function tlClose(){tlTok++;var o=document.getElementById('tlSheet');if(o)o.remove()}
+function tlShell(){
+ var o=document.getElementById('tlSheet');if(o)o.remove();
+ var d=document.createElement('div');d.id='tlSheet';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.dir=S.uiLang==='ar'?'rtl':'ltr';
+ d.innerHTML='<div class="pdf-card tl-card"></div>';
+ d.onclick=function(e){if(e.target===d)tlClose()};
+ document.body.appendChild(d);return d.firstChild;
+}
+function tlMsg(text,btns){
+ var T2=tlTexts(),c=tlShell();
+ c.innerHTML='<h3></h3><p class="tl-p"></p><div class="pdf-act"></div>';
+ c.querySelector('h3').textContent=T2.h;c.querySelector('p').textContent=text;
+ (btns||[{t:T2.close,f:tlClose}]).forEach(function(b){var x=document.createElement('button');x.className='btn'+(b.p?' primary':'');x.textContent=b.t;x.onclick=b.f;c.querySelector('.pdf-act').appendChild(x)});
+}
+function startTranslate(){
+ var T2=tlTexts();
+ if(!tlHas()){tlMsg(T2.empty);return}
+ if(!chatKey()){tlMsg(T2.noKey);return}
+ var from=S.cvLang,to=from==='ar'?'en':'ar',my=++tlTok;
+ var src=tlSrc();
+ var A=from==='ar'?'Arabic':'English',B=to==='ar'?'Arabic':'English';
+ var prompt='Translate this CV content from '+A+' to '+B+' for a professional CV. Return ONLY one JSON object with exactly the same keys, the same nested structure and the same array lengths as the input. Rules: translate faithfully; never add, drop or infer any fact; keep every number and year exactly (same digits, you may write them with western digits); an empty string stays empty; transliterate person names and company, school and university names into natural '+B+' (for example the Arabic name of a company becomes a natural English company name such as "Al Nour Company", not a literal word-by-word translation); keep technical terms, tools and product names as they are; translate current-date words like "now" or "present" ("الآن" is "Present"); keep line breaks inside text fields (one bullet per line); skills stay comma-separated; keep it concise CV style. Do not add commentary.\n\nINPUT JSON:\n'+JSON.stringify(src);
+ tlMsg(T2.busy,[{t:T2.cancel,f:tlClose}]);
+ chatAi(prompt,null,function(out,err){
+  if(my!==tlTok)return;
+  if(err){tlMsg(err,[{t:T2.retry,p:1,f:startTranslate},{t:T2.close,f:tlClose}]);return}
+  var v=tlCheck(src,tlParse(out));
+  if(!v.ok){tlMsg(T2.fail+v.why+T2.failEnd,[{t:T2.retry,p:1,f:startTranslate},{t:T2.close,f:tlClose}]);return}
+  tlReview(src,v.res,from,to);
+ },{json:true,max:8000});
+}
+function tlReview(src,res,from,to){
+ var T2=tlTexts(),c=tlShell(),saved=false,applied={};
+ c.innerHTML='<h3></h3><p class="tl-p"></p><div class="tl-secs"></div><div class="pdf-act"><button class="btn primary" data-all></button><button class="btn" data-x></button></div>';
+ c.querySelector('h3').textContent=T2.h;c.querySelector('.tl-p').textContent=T2.note;
+ var box=c.querySelector('.tl-secs');
+ function ensureSaved(){if(saved)return;saved=true;S.alt=S.alt||{};S.alt[from]=tlSnap()}
+ function apply(sec){
+  if(applied[sec])return;ensureSaved();applied[sec]=1;
+  if(sec==='p'){for(var f in res.p)S.p[f]=res.p[f]}
+  else if(sec==='summary'||sec==='skills')S[sec]=res[sec];
+  else S[sec]=S[sec].map(function(e,i){return Object.assign({},e,res[sec][i])});
+  S.cvLang=to;tlRefresh();
+  var b=box.querySelector('[data-s="'+sec+'"]');if(b){b.disabled=true;b.textContent=T2.done}
+ }
+ var shown=[];
+ TLSEC.forEach(function(sec){
+  var a=tlText(sec,src),b=tlText(sec,res);if(!a&&!b)return;shown.push(sec);
+  var w=document.createElement('div');w.className='tl-sec';
+  w.innerHTML='<div class="tl-hd"><b></b><button class="btn small"></button></div><div class="tl-cols"><div><div class="tl-lb"></div><div class="tl-tx tl-o"></div></div><div><div class="tl-lb"></div><div class="tl-tx tl-t"></div></div></div>';
+  w.querySelector('b').textContent=T2.names[sec];
+  var bt=w.querySelector('button');bt.textContent=T2.sec;bt.setAttribute('data-s',sec);bt.onclick=function(){apply(sec)};
+  var lb=w.querySelectorAll('.tl-lb');lb[0].textContent=T2.orig;lb[1].textContent=T2.tr;
+  var o=w.querySelector('.tl-o'),t=w.querySelector('.tl-t');tlFill(o,a,from==='ar');tlFill(t,b,to==='ar');
+  box.appendChild(w);
+ });
+ c.querySelector('[data-all]').textContent=T2.all;c.querySelector('[data-x]').textContent=T2.cancel;
+ c.querySelector('[data-all]').onclick=function(){shown.forEach(apply);if(!shown.length){ensureSaved();S.cvLang=to;tlRefresh()}tlClose()};
+ c.querySelector('[data-x]').onclick=tlClose;
+}
+function tlFill(el,txt,rtl){el.innerHTML=String(txt).split('\n').map(function(l){return l.trim()?(/[A-Za-z\u0600-\u06ff]/.test(l)?'<div dir="auto">'+esc(l)+'</div>':'<div dir="ltr" style="text-align:'+(rtl?'right':'left')+'">'+esc(l)+'</div>'):'<div class="tl-gap"></div>'}).join('')}
+function tlRestore(){
+ var o=S.cvLang==='ar'?'en':'ar';if(!S.alt||!S.alt[o])return;
+ var back=S.alt[o],cur=tlSnap();delete S.alt[o];S.alt[S.cvLang]=cur;tlLoad(back);S.cvLang=o;tlRefresh();
+}
+function tlUi(){
+ var ar=S.uiLang==='ar',o=S.cvLang==='ar'?'en':'ar',h='';
+ var arabicIn=/[\u0600-\u06ff]/.test(JSON.stringify(tlSrc()));
+ var mism=S.cvLang==='en'&&arabicIn&&tlHas();
+ var lab=S.cvLang==='ar'?(ar?'ترجم محتوى السيرة للإنجليزية':'Translate CV content to English'):(ar?'ترجم محتوى السيرة للعربية':'Translate CV content to Arabic');
+ h+='<div class="tl-box">';
+ if(mism)h+='<div class="note">'+(ar?'عناوين السيرة بالإنجليزي لكن المحتوى لسه بالعربي. اضغط الزرار وترجمه.':'The headings are English but the content is still Arabic. Translate it with one tap.')+'</div>';
+ h+='<button class="btn primary" data-tl="go">'+lab+'</button>';
+ if(S.alt&&S.alt[o])h+=' <button class="btn" data-tl="back">'+(o==='ar'?(ar?'رجّع النسخة العربية':'Restore the Arabic version'):(ar?'رجّع النسخة الإنجليزية':'Restore the English version'))+'</button>';
+ h+='</div>';return h;
+}
+
 var S;
 try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null}
 S=Object.assign(blank(),S||{});S.p=Object.assign(blank().p,S.p||{});
@@ -169,6 +308,7 @@ function buildEdit(){
 function buildDesign(){
  var t=tr(),h='<div class="note">'+t.atsNote+'</div><div class="note">'+t.pdfNote+'</div>';
  h+='<label>'+t.cvLang+'</label><div class="seg"><button class="btn'+(S.cvLang==='ar'?' on':'')+'" data-cl="ar">العربية</button><button class="btn'+(S.cvLang==='en'?' on':'')+'" data-cl="en">English</button></div>';
+ h+=tlUi();
  h+='<label>'+t.template+'</label><div class="seg">'+[['classic',t.tClassic],['modern',t.tModern],['compact',t.tCompact]].map(function(x){return '<button class="btn'+(S.template===x[0]?' on':'')+'" data-tpl="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
  h+='<label>'+t.accent+'</label><div class="sw">'+COLORS.map(function(c){return '<button style="background:'+c+'" class="'+(S.accent===c?'on':'')+'" data-col="'+c+'" aria-label="'+c+'"></button>'}).join('')+'</div><input type="color" id="colIn" value="'+S.accent+'">';
  h+='<label>'+t.font+'</label><select id="fontSel">'+Object.keys(FONTS).map(function(f){return '<option'+(S.font===f?' selected':'')+'>'+f+'</option>'}).join('')+'</select>';
@@ -1013,6 +1153,7 @@ document.addEventListener('click',function(e){
   if(b.dataset.act==='up'&&i>0){var x=a[i];a[i]=a[i-1];a[i-1]=x}
   if(b.dataset.act==='down'&&i<a.length-1){var y=a[i];a[i]=a[i+1];a[i+1]=y}
   buildEdit();render();return}
+ if(b.dataset.tl){if(b.dataset.tl==='go')startTranslate();else tlRestore();return}
  if(b.dataset.cl){S.cvLang=b.dataset.cl;autoFont();buildDesign();render();return}
  if(b.dataset.tpl){S.template=b.dataset.tpl;buildDesign();render();return}
  if(b.dataset.col){S.accent=b.dataset.col;buildDesign();render();return}
