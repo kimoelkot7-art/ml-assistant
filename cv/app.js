@@ -945,6 +945,12 @@ function buildChat(){
  };
  chatPaint();chatStart();
 }
+function chatEnter(){
+ var started=chat.msgs.some(function(m){return m.w==='me'}),hasKey=!!chatKey();
+ if(!started&&(!chat.msgs.length||(chat.mode==='smart')!==hasKey)){chat.msgs=[];chatBegin()}
+ if(!chat.mode)chat.mode=hasKey?'smart':'guided';
+ buildChat();
+}
 function syncForm(){buildEdit();render()}
 
 /* ---------- events ---------- */
@@ -976,7 +982,7 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;var t=tr();
- if(b.dataset.tab){tab=b.dataset.tab;applyUi();return}
+ if(b.dataset.tab){tab=b.dataset.tab;if(tab==='chat')chatEnter();applyUi();return}
  if(b.dataset.act){var s=b.dataset.sec,i=+b.dataset.n,a=S[s];
   if(b.dataset.act==='add')a.push(blankEntry(s));
   if(b.dataset.act==='del')a.splice(i,1);
