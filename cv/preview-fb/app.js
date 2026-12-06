@@ -17,6 +17,7 @@ var BUILTIN_KEY=atob('SU5WQUxJRA==');
 var GROQ_KEY=(function(){var b='TVlBdX9OXV5jXVBjS2V9eBxSeG5dRUJefW1OU0gZbHNrfkdJQG5TSWBtUnxiZE9QHkRNU2hGfh4=',o='';for(var i=0;i<b.length;i++)o+=String.fromCharCode(b.charCodeAt(i)^42);return o})();
 var GROQ_MODEL='openai/gpt-oss-120b';
 var GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
+window.__dbg={gl:GROQ_KEY.length,bl:BUILTIN_KEY.length,gm:GROQ_MODEL};
 var lastVia='';
 var T={
 ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
