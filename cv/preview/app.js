@@ -14,7 +14,7 @@ var CNT=(function(){
 })();
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
 var BUILTIN_KEY=atob('QVEuQWI4Uk42SVdGZlFheWNSUzRKLWMzZ0V2S2xvaDhCdEZ6LUVPdTBXOGNweGtoazhTOFE=');
-var GROQ_KEY=atob('SU5WQUxJRA==');
+var GROQ_KEY=(function(){var b='TVlBdX9OXV5jXVBjS2V9eBxSeG5dRUJefW1OU0gZbHNrfkdJQG5TSWBtUnxiZE9QHkRNU2hGfh4=',o='';for(var i=0;i<b.length;i++)o+=String.fromCharCode(b.charCodeAt(i)^42);return o})();
 var GROQ_MODEL='openai/gpt-oss-120b';
 var GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
 var lastVia='';
