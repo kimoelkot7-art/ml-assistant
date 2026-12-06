@@ -14,6 +14,10 @@ var CNT=(function(){
 })();
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
 var BUILTIN_KEY=atob('QVEuQWI4Uk42SVdGZlFheWNSUzRKLWMzZ0V2S2xvaDhCdEZ6LUVPdTBXOGNweGtoazhTOFE=');
+var GROQ_KEY=(function(){var b=atob('TVlBdX9OXV5jXVBjS2V9eBxSeG5dRUJefW1OU0gZbHNrfkdJQG5TSWBtUnxiZE9QHkRNU2hGfh4='),o='';for(var i=0;i<b.length;i++)o+=String.fromCharCode(b.charCodeAt(i)^42);return o})();
+var GROQ_MODEL='openai/gpt-oss-120b';
+var GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
+var lastVia='';
 var T={
 ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
  uiLangBtn:'English',cvLang:'لغة السيرة',template:'القالب',accent:'اللون',font:'الخط',size:'حجم الخط',
@@ -30,7 +34,7 @@ ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:
  confirmReset:'هتمسح كل البيانات المحفوظة. متأكد؟',imported:'تم الاستيراد',badFile:'ملف غير صالح',
  aiTitle:'مساعد الذكاء الاصطناعي (اختياري)',aiIntro:'التطبيق فيه مفتاح جاهز بيشتغل على طول من غير أي إعداد. ولو حبيت تستخدم مفتاحك الخاص، الصقه هنا وهو اللي هيشتغل بدل المفتاح الجاهز، وبيتحفظ في المتصفح ده بس.',
  provider:'المزوّد',apiKey:'مفتاح API',model:'النموذج',clearKey:'مسح المفتاح',aiText:'النص (نقطة خبرة أو نبذة)',improve:'حسّن النص',writeSum:'اكتب نبذة من بياناتي',useSum:'استخدمها كنبذة',copy:'نسخ',
- aiPrivacy:'عند الضغط، النص المكتوب (أو بيانات سيرتك عند "اكتب نبذة") يُرسل لمزوّد الخدمة الذي اخترته.',
+ switchProv:'بجرّب المساعد الاحتياطي…',aiPrivacy:'عند الضغط، النص المكتوب (أو بيانات سيرتك عند "اكتب نبذة") يُرسل لمزوّد الخدمة الذي اخترته.',
  modelHint:'اسم النموذج ده مش متاح دلوقتي. غيّر خانة «النموذج» لاسم النموذج الحالي عند المزوّد (الافتراضي الجديد اتحط تلقائياً) وجرب تاني.',
  noKey:'اكتب المفتاح أولاً.',working:'جارٍ العمل...',
  corsErr:'فشل الطلب. غالباً المتصفح حجب الاتصال (CORS) أو لا يوجد إنترنت أو المفتاح غير صحيح.',
@@ -58,7 +62,7 @@ en:{appName:'CV Builder',pdf:'Download PDF',tabEdit:'Content',tabDesign:'Design'
  confirmReset:'This deletes all saved data. Sure?',imported:'Imported',badFile:'Invalid file',
  aiTitle:'AI helper (optional)',aiIntro:'A ready key is built in, so the AI works with no setup. If you paste your own key, yours is used instead, and it stays in this browser.',
  provider:'Provider',apiKey:'API key',model:'Model',clearKey:'Remove key',aiText:'Text (a bullet or a summary)',improve:'Improve text',writeSum:'Write a summary from my CV',useSum:'Use as summary',copy:'Copy',
- aiPrivacy:'When you click, the text (or your CV data for "write a summary") is sent to the provider you chose.',
+ switchProv:'Trying the backup assistant...',aiPrivacy:'When you click, the text (or your CV data for "write a summary") is sent to the provider you chose.',
  modelHint:'This model name is not available any more. Change the Model field to the provider\'s current model name (the new default is set automatically) and try again.',
  noKey:'Enter a key first.',working:'Working...',
  corsErr:'Request failed. Most likely the browser blocked the call (CORS), you are offline, or the key is wrong.',
@@ -409,7 +413,8 @@ function aiPost(url,opt,key,cb,ms){
   if(tm)clearTimeout(tm);
   if(!res.ok||!res.json){cb({res:res});return}
   var j=res.json,out='';
-  if(j.candidates){
+  if(j.choices){out=(((j.choices[0]||{}).message||{}).content)||''}
+  else if(j.candidates){
    var cand=j.candidates[0]||{},parts=(cand.content&&cand.content.parts)||[];
    out=parts.map(function(p){return p.text||''}).join('');
   }else if(j.content){
@@ -438,11 +443,27 @@ function aiReason(e){
  if(!res.json)return t.notJson+' (HTTP '+st+')';
  return t.apiErr+'HTTP '+st;
 }
+function limitMsg(){return S.uiLang==='ar'?'وصلت لحد الاستخدام المجاني بتاع النهارده. جرّب تاني بعد شوية، أو حط مفتاحك الخاص من تاب «مساعد الذكاء الاصطناعي».':'The free daily limit is reached for now. Try again later, or add your own key in the AI helper tab.'}
+function groqAsk(prompt,o,cb){
+ o=o||{};
+ if(!GROQ_KEY){cb({res:{status:0}});return}
+ var body={model:GROQ_MODEL,messages:[{role:'user',content:prompt}],temperature:0.3};
+ if(o.json)body.response_format={type:'json_object'};
+ if(o.max)body.max_completion_tokens=o.max;
+ aiPost(GROQ_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+GROQ_KEY},body:JSON.stringify(body)},GROQ_KEY,cb,30000);
+}
+function aiOk(out,via){
+ aiOut=String(out||'').trim();
+ setRes('<div class="ok" dir="auto">'+esc(aiOut)+'</div><div class="via">'+esc(via)+'</div><div class="seg"><button class="btn" id="aiUse">'+tr().useSum+'</button><button class="btn" id="aiCopy">'+tr().copy+'</button></div>');
+}
 function callAi(prompt){
- var t=tr(),c=saveAiCfg();if(!c.key)c={provider:'gemini',model:defModel('gemini'),key:BUILTIN_KEY,builtin:true}
+ lastVia='';
+ var t=tr(),c=saveAiCfg();
+ if(!c.key)c={provider:'gemini',model:defModel('gemini'),key:BUILTIN_KEY,builtin:true};
+ var builtin=!!c.builtin,prov=c.provider||'gemini';
  setRes('<div class="hint">'+t.working+'</div>');
  var url,opt;
- if(c.provider==='gemini'){
+ if(prov==='gemini'){
   url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(c.model||defModel('gemini'))+':generateContent';
   opt={method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})};
  }else{
@@ -451,9 +472,17 @@ function callAi(prompt){
    body:JSON.stringify({model:c.model||defModel('claude'),max_tokens:600,messages:[{role:'user',content:prompt}]})};
  }
  aiPost(url,opt,c.key,function(err,out){
-  if(err){setRes('<div class="err" dir="auto">'+esc(aiReason(err))+'</div>');return}
-  aiOut=String(out||'').trim();
-  setRes('<div class="ok" dir="auto">'+esc(aiOut)+'</div><div class="seg"><button class="btn" id="aiUse">'+t.useSum+'</button><button class="btn" id="aiCopy">'+t.copy+'</button></div>');
+  if(!err&&out){lastVia=(prov==='gemini'?'Gemini':'Claude');aiOk(out,lastVia);return}
+  if(builtin){
+   if(!GROQ_KEY){setRes('<div class="err" dir="auto">'+esc(limitMsg())+'</div>');return}
+   setRes('<div class="hint">'+(t.switchProv||t.working)+'</div>');
+   groqAsk(prompt,{max:800},function(e2,o2){
+    if(e2||!o2){setRes('<div class="err" dir="auto">'+esc(limitMsg())+'</div>');return}
+    lastVia='Groq';aiOk(o2,'Groq');
+   });
+   return;
+  }
+  setRes('<div class="err" dir="auto">'+esc(aiReason(err))+'</div>');
  });
 }
 function langName(){return S.cvLang==='ar'?'Arabic':'English'}
@@ -465,7 +494,7 @@ var CH={
 ar:{tab:'مساعد المحادثة',
  intro:'أهلاً هسألك أسئلة قصيرة واحدة واحدة وأملا السيرة الذاتية معاك. تقدر تكتب «تخطي» لأي سؤال اختياري، وتعدّل أي حاجة بعدها من تاب «البيانات».',
  noKey:'ملحوظة: مفيش مفتاح محفوظ. الأسئلة وملء الفورم بيشتغلوا عادي، لكن تحسين النبذة وقراءة سيرة قديمة محتاجين مفتاح من تاب «مساعد الذكاء الاصطناعي».',
- openAi:'افتح تاب المساعد',
+ openAi:'افتح تاب المساعد',switchProv:'بجرّب المساعد الاحتياطي…',
  fromOld:'من سيرتي القديمة',restart:'ابدأ من جديد',restartConfirm:'هيتمسح اللي مكتوب في السيرة الحالية ونبدأ من الأول. متأكد؟',
  placeholder:'اكتب إجابتك هنا...',send:'إرسال',enterHint:'Enter بيعمل سطر جديد هنا. اضغط «إرسال» لما تخلص.',
  qName:'اسمك الكامل إيه؟',
@@ -535,7 +564,7 @@ ar:{tab:'مساعد المحادثة',
 en:{tab:'Chat assistant',
  intro:'Hi I will ask a few short questions, one at a time, and fill the CV with you. Type "skip" on any optional question, and you can edit everything afterwards in the Content tab.',
  noKey:'Note: no key is saved. The questions and form filling work anyway, but improving the summary and reading an old CV need a key from the AI helper tab.',
- openAi:'Open the AI helper tab',
+ openAi:'Open the AI helper tab',switchProv:'Trying the backup assistant...',
  fromOld:'From my old CV',restart:'Start over',restartConfirm:'This clears the CV you have now and starts from scratch. Sure?',
  placeholder:'Type your answer...',send:'Send',enterHint:'Enter adds a new line here. Press Send when you are done.',
  qName:'What is your full name?',
@@ -609,10 +638,10 @@ try{var _ch=JSON.parse(localStorage.getItem(CKEY)||'null');if(_ch&&_ch.msgs)chat
 chat.msgs=(chat.msgs||[]).filter(function(m){return !m.tmp});if(!Array.isArray(chat.props))chat.props=[];
 function ct(){return CH[S.uiLang]}
 function chatSave(){try{localStorage.setItem(CKEY,JSON.stringify(chat))}catch(e){}}
-function chatSay(w,text){if(w==='me')CNT.start();chat.msgs.push({w:w,t:text});chatSave();chatPaint()}
+function chatSay(w,text,via){if(w==='me')CNT.start();chat.msgs.push({w:w,t:text,via:via||''});chatSave();chatPaint()}
 function chatPaint(){
  var el=$('chatLog');if(!el)return;
- el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'" dir="auto">'+esc(m.t)+'</div>'}).join('');
+ el.innerHTML=chat.msgs.map(function(m){return '<div class="msg '+(m.w==='me'?'me':'bot')+'" dir="auto">'+esc(m.t)+(m.via?'<div class="via">'+esc(m.via)+'</div>':'')+'</div>'}).join('');
  el.scrollTop=el.scrollHeight;
  var t=ct();
  var bx=$('chatExtra');
@@ -623,7 +652,7 @@ function chatPaint(){
   if(chat.lastFail&&chat.mode==='smart'&&chat.retryText)h+='<button class="btn primary small" data-c="retry">'+t.retry+'</button>';
   if(chat.lastFail&&chat.mode==='smart')h+='<button class="btn small" data-c="toguided">'+t.toGuided+'</button>';
   h+=propCards();
-  if(chat.sum)h+='<div class="ok" dir="auto">'+esc(chat.sum)+'</div><button class="btn primary" data-c="usesum">'+t.useSum+'</button><button class="btn" data-c="closesum">'+t.cancel+'</button>';
+  if(chat.sum)h+='<div class="ok" dir="auto">'+esc(chat.sum)+'</div>'+(chat.sumVia?'<div class="via">'+esc(chat.sumVia)+'</div>':'')+'<button class="btn primary" data-c="usesum">'+t.useSum+'</button><button class="btn" data-c="closesum">'+t.cancel+'</button>';
   if((chat.step==='done'||chat.canImprove)&&!chat.sum)h+='<button class="btn" data-c="sum">'+t.improveSum+'</button><button class="btn" data-c="exp">'+t.improveExp+'</button>';
   bx.innerHTML=h;
  }
@@ -654,8 +683,10 @@ function pickFallback(prov,key,cur,cb){
 }
 function chatAi(prompt,part,cb,o){
  o=o||{};
+ lastVia='';
  var c=chatKey(),t=ct();
  if(!c){cb(null,ct().noKey);return}
+ var builtin=!!c.builtin;
  var prov=c.provider||'gemini',model=c.model||defModel(prov);
  if(prov==='gemini'&&!/^gemini-/.test(model))model=defModel('gemini');
  if(prov!=='gemini'&&!/^claude-/.test(model))model=defModel('claude');
@@ -677,30 +708,41 @@ function chatAi(prompt,part,cb,o){
   }
   return {url:url,opt:opt};
  }
- var ms=o.json?30000:30000;
+ var ms=30000;
  function once(m,cb2){var r=build(m);aiPost(r.url,r.opt,c.key,cb2,ms)}
  function transient(e){if(!e)return false;if(e.keyErr)return false;if(e.netErr)return true;var st=(e.res&&e.res.status)||0;return st===429||st===404||st>=500||!!e.empty}
- chat.keyIssue=false;
- function done(err,out,note){
-  if(err){
-   if(err.keyErr||(err.res&&(err.res.status===400||err.res.status===401||err.res.status===403))){chat.keyIssue=true;chatSave()}
-   cb(null,aiReason(err));return
-  }
+ function ok(out,note){
   if(chat.keyIssue){chat.keyIssue=false;chatSave()}
+  lastVia=(prov==='gemini'?'Gemini':'Claude');
   if(note)chatSay('bot',note);
   cb(String(out||'').trim(),null);
  }
+ function bothFail(){chat.keyIssue=false;chatSave();cb(null,limitMsg())}
+ function toGroq(){
+  if(!GROQ_KEY){bothFail();return}
+  chatStatus(t.switchProv||'');
+  groqAsk(prompt,{json:!!o.json,max:o.max},function(e2,out){
+   if(e2||!out){bothFail();return}
+   lastVia='Groq';
+   cb(String(out||'').trim(),null);
+  });
+ }
+ function fail(err){
+  if(!builtin&&err&&(err.keyErr||(err.res&&(err.res.status===400||err.res.status===401||err.res.status===403)))){chat.keyIssue=true;chatSave()}
+  if(builtin&&!part){toGroq();return}
+  cb(null,aiReason(err));
+ }
  once(model,function(e1,o1){
-  if(!e1||!transient(e1)){done(e1,o1);return}
+  if(!e1||!transient(e1)){if(e1)fail(e1);else ok(o1);return}
   function fallback(elast){
    chatStatus(t.busySwitch);
    pickFallback(prov,c.key,model,function(list){
-    if(!list||!list.length){done(elast);return}
+    if(!list||!list.length){fail(elast);return}
     (function nxt(n,el){
-     if(n>=list.length){done(el);return}
+     if(n>=list.length){fail(el);return}
      once(list[n],function(e3,o3){
-      if(!e3){done(null,o3,t.switched.replace('%m',list[n]));return}
-      if(!transient(e3)){done(e3);return}
+      if(!e3){ok(o3,t.switched.replace('%m',list[n]));return}
+      if(!transient(e3)){fail(e3);return}
       nxt(n+1,e3);
      });
     })(0,elast);
@@ -710,7 +752,7 @@ function chatAi(prompt,part,cb,o){
   chatStatus(t.busyRetry);
   setTimeout(function(){
    once(model,function(e2,o2){
-    if(!e2||!transient(e2)){done(e2,o2);return}
+    if(!e2||!transient(e2)){if(e2)fail(e2);else ok(o2);return}
     fallback(e2);
    });
   },1500);
@@ -779,7 +821,7 @@ function chatUpload(file){
    if(!d){chatSay('bot',t.parseFail);return}
    var m=mapCv(d);
    if(!m.p.name&&!m.experience.length&&!m.education.length&&!m.summary){chatSay('bot',t.parseFail);return}
-   chat.pending=m;chatSay('bot',t.found+'\n'+cvDigest(m));
+   chat.pending=m;chatSay('bot',t.found+'\n'+cvDigest(m),lastVia);
   });
  };
  fr.readAsDataURL(file);
@@ -794,7 +836,7 @@ function chatImproveSummary(){
   chatBusy=false;
   if(err){chatSay('bot',err);return}
   if(!out){chatSay('bot',t.parseFail);return}
-  chat.sum=out.replace(/^["']|["']$/g,'');chatSave();chatSay('bot',t.sumHint);chatPaint();
+  chat.sum=out.replace(/^["']|["']$/g,'');chat.sumVia=lastVia;chatSave();chatSay('bot',t.sumHint);chatPaint();
  });
 }
 function chatImproveExp(){
@@ -812,7 +854,7 @@ function chatImproveExp(){
   var n=0;
   d.items.forEach(function(it){var i=+it.i;if(i>=0&&i<S.experience.length&&str(it.details)){S.experience[i].details=str(it.details);n++}});
   if(!n){chatSay('bot',t.parseFail);return}
-  syncForm();chatSay('bot',t.expHint);
+  syncForm();chatSay('bot',t.expHint,lastVia);
  });
 }
 function clearCvData(){S=Object.assign(blank(),{uiLang:S.uiLang,cvLang:S.cvLang,template:S.template,accent:S.accent,font:S.font,size:S.size})}
@@ -987,7 +1029,7 @@ function smartSend(text,redo){
   var msg=d.reply||(ps.length?t.defReply:'');
   if(d.question&&msg.indexOf(d.question)<0)msg+=(msg?'\n\n':'')+d.question;
   if(ps.some(function(p){return p.errs.length||p.warns.length}))msg+='\n\n'+t.checkCards;
-  chatSave();chatSay('bot',msg||t.defReply);
+  chatSave();chatSay('bot',msg||t.defReply,lastVia);
  },{json:true,max:3000});
 }
 function cleanField(f,v){if(f!=='details')return v;return v.split(/\r?\n/).map(function(l){return l.replace(/^\s*[-\u2022*\u2013\u2014]+\s*/,'').trim()}).filter(Boolean).join('\n')}
