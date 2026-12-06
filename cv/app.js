@@ -13,11 +13,25 @@ var CNT=(function(){
  return {start:function(){once('start','cvbuilder.c.start',false)}};
 })();
 var KEY='cvbuilder.v1', AIKEY='cvbuilder.ai';
-var BUILTIN_KEY=atob('QVEuQWI4Uk42SVdGZlFheWNSUzRKLWMzZ0V2S2xvaDhCdEZ6LUVPdTBXOGNweGtoazhTOFE=');
-var GROQ_KEY=(function(){var b=atob('TVlBdX9OXV5jXVBjS2V9eBxSeG5dRUJefW1OU0gZbHNrfkdJQG5TSWBtUnxiZE9QHkRNU2hGfh4='),o='';for(var i=0;i<b.length;i++)o+=String.fromCharCode(b.charCodeAt(i)^42);return o})();
+var BUILTIN_KEY='';
+var GROQ_KEY='';
 var GROQ_MODEL='openai/gpt-oss-120b';
 var GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
 var lastVia='';
+/* keys live on the proxy Worker, never in this page */
+var PROXIES=['https://mlcv-proxy.nova-agentdesk.workers.dev','https://mlcv-proxy-b.nova-agentdesk.workers.dev'];
+function proxyGenerate(body,cb){
+ var i=0;
+ function next(last){
+  if(i>=PROXIES.length){cb(last||{netErr:'proxy'});return}
+  var host=PROXIES[i++];
+  aiPost(host+'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},'',function(e,out){
+   if(!e&&out){cb(null,out);return}
+   next(e);
+  },70000);
+ }
+ next(null);
+}
 var T={
 ar:{appName:'منشئ السيرة الذاتية',pdf:'تحميل PDF',tabEdit:'البيانات',tabDesign:'التصميم',tabAi:'مساعد الذكاء الاصطناعي',tabChat:'مساعد المحادثة',tabPreview:'معاينة',
  uiLangBtn:'English',cvLang:'لغة السيرة',template:'القالب',accent:'اللون',font:'الخط',size:'حجم الخط',
@@ -421,6 +435,7 @@ function aiPost(url,opt,key,cb,ms){
    out=j.content.map(function(p){return p.text||''}).join('');
   }
   out=String(out||'').trim();
+  if(j&&j.via)lastVia=(j.via==='groq'?'Groq':'Gemini');
   if(!out){cb({res:res,empty:true});return}
   cb(null,out);
  }).catch(function(e){
@@ -462,6 +477,13 @@ function callAi(prompt){
  if(!c.key)c={provider:'gemini',model:defModel('gemini'),key:BUILTIN_KEY,builtin:true};
  var builtin=!!c.builtin,prov=c.provider||'gemini';
  setRes('<div class="hint">'+t.working+'</div>');
+ if(builtin){
+  proxyGenerate({model:c.model||defModel('gemini'),contents:[{parts:[{text:prompt}]}]},function(e,out){
+   if(!e&&out){aiOk(out,lastVia||'Gemini');return}
+   setRes('<div class="err" dir="auto">'+esc(limitMsg())+'</div>');
+  });
+  return;
+ }
  var url,opt;
  if(prov==='gemini'){
   url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(c.model||defModel('gemini'))+':generateContent';
@@ -690,6 +712,17 @@ function chatAi(prompt,part,cb,o){
  var prov=c.provider||'gemini',model=c.model||defModel(prov);
  if(prov==='gemini'&&!/^gemini-/.test(model))model=defModel('gemini');
  if(prov!=='gemini'&&!/^claude-/.test(model))model=defModel('claude');
+ if(builtin){
+  var pparts=[];if(part)pparts.push({inline_data:{mime_type:part.mime,data:part.b64}});pparts.push({text:prompt});
+  var pbody={contents:[{parts:pparts}]};
+  if(o.json)pbody.generationConfig={responseMimeType:'application/json'};
+  if(o.max)pbody.max=o.max;
+  proxyGenerate(pbody,function(pe,pout){
+   if(!pe&&pout){if(chat.keyIssue){chat.keyIssue=false;chatSave()}cb(String(pout).trim(),null);return}
+   chat.keyIssue=false;chatSave();cb(null,limitMsg());
+  });
+  return;
+ }
  function build(m){
   var url,opt;
   if(prov==='gemini'){
