@@ -68,7 +68,13 @@ function linkify(t,text){
   }
  });
 }
+function fixLinks(text){
+  return String(text)
+    .replace(/[^\s]*01148434241[^\s]*/g,'wa.me/201148434241')
+    .replace(/[^\s]*201148434241[^\s]*/g,'wa.me/201148434241');
+}
 function setMsg(d,text){
+ text=fixLinks(text);
  d.innerHTML='';
  var t=document.createElement('span');
  linkify(t,text);
