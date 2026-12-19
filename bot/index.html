@@ -91,7 +91,7 @@ function addCards(d,ids){
   im.loading='lazy';
   var n=document.createElement('div');
   n.className='pn';
-  n.textContent=p.name;
+  n.textContent=(p.title||p.name);
   var pr=document.createElement('div');
   pr.className='pp';
   pr.textContent='السعر: '+p.price+' ج';
