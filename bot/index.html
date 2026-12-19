@@ -113,7 +113,7 @@ async function loadCatalog(){
 function catalogText(){
  if(!CATALOG.length)return 'الكتالوج الحالي: فاضي (مفيش منتجات متسجلة لسه).';
  var t='الكتالوج الحالي (آيدي - الاسم - السعر بالجنيه المصري):';
- CATALOG.forEach(function(p){t+='\n'+p.id+' - '+p.name+' - '+p.price+' ج';});
+ CATALOG.forEach(function(p){var n=String(p.name).split('السعر')[0].replace(/https?:\S+/g,'').trim().slice(0,60);t+='\n'+p.id+' - '+n+' - '+p.price+' ج';});
  return t;
 }
 async function gemini(){
